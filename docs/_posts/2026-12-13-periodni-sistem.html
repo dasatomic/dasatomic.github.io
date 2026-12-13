@@ -1,0 +1,864 @@
+---
+layout: null
+title:  "Interaktivni periodni sistem za rudare"
+date:   2026-12-13 10:00:00 +0100
+categories: Nauka
+excerpt: "Periodni sistem za sedmi razred: klikni na element i vidi kako mu izgleda atom, kakav bi bio kao Minecraft blok, koje ima osobine i gde ga srećeš u igrama, filmovima i stvarnom životu. Uz kviz i dostignuća."
+---
+<!doctype html>
+<html lang="sr-Latn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Interaktivni periodni sistem za rudare — dasatomic</title>
+<meta name="description" content="Interaktivni periodni sistem elemenata za učenike sedmog razreda: Borov model atoma, Minecraft blok za svaki element, osobine, kviz i veze sa Minecraft-om i pop kulturom.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+{% include goatcounter.html %}
+<style>
+:root{
+  --bg:#1d1f21; --panel:#2a2c2e; --panel2:#333638; --rule:#45484b;
+  --text:#f2f2f0; --muted:#b4b6b2; --dim:#7d807c;
+  --grass:#6aa84f; --gold:#ffd54a; --xp:#7fd13b;
+  --pixel:"Press Start 2P", ui-monospace, monospace;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--text);font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;line-height:1.5}
+body{background:
+  linear-gradient(rgba(29,31,33,.94),rgba(29,31,33,.97)),
+  repeating-conic-gradient(#2b2d2f 0 25%, #242628 0 50%) 0 0/32px 32px;}
+a{color:#8cc8ff}
+.wrap{max-width:1320px;margin:0 auto;padding:16px 18px 40px}
+.topbar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.brand{font-family:var(--pixel);font-size:12px;color:var(--muted);text-decoration:none}
+h1{font-family:var(--pixel);font-size:clamp(16px,2.6vw,28px);line-height:1.5;margin:18px 0 6px;color:#fff;text-shadow:3px 3px 0 #000}
+h1 .hl{color:var(--gold)}
+.lead{color:var(--muted);max-width:900px;margin:0 0 14px}
+
+/* XP bar */
+.xpbox{display:flex;align-items:center;gap:10px;min-width:260px}
+.xplevel{font-family:var(--pixel);color:var(--xp);font-size:14px;text-shadow:2px 2px 0 #000;min-width:28px;text-align:center}
+.xpbar{flex:1;height:12px;background:#111;border:2px solid #000;position:relative;min-width:180px}
+.xpbar i{position:absolute;inset:0 auto 0 0;background:linear-gradient(#a6f25c,#5fae22);width:0;transition:width .4s}
+.xplabel{font-size:11px;color:var(--muted)}
+
+/* controls */
+.controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0 10px}
+.btn{font-family:var(--pixel);font-size:10px;color:#fff;background:#6f6f6f;border:2px solid #000;
+  box-shadow:inset -3px -3px 0 #4a4a4a, inset 3px 3px 0 #9a9a9a;padding:9px 11px;cursor:pointer;line-height:1.3}
+.btn:hover{background:#7d86c7;box-shadow:inset -3px -3px 0 #535b9a, inset 3px 3px 0 #a9b1ef}
+.btn.on{background:var(--grass);box-shadow:inset -3px -3px 0 #3f7a2c, inset 3px 3px 0 #94d277}
+.btn.gold{background:#c99a1a;box-shadow:inset -3px -3px 0 #8d6a0e, inset 3px 3px 0 #ffd768}
+.search{flex:1;min-width:200px;max-width:340px;font:inherit;font-size:15px;padding:8px 10px;background:#111;color:#fff;border:2px solid #000;outline:2px solid #555}
+.search:focus{outline-color:var(--gold)}
+.modebar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;min-height:40px;margin-bottom:8px;color:var(--muted);font-size:14px}
+.modebar input[type=range]{width:min(520px,70vw);accent-color:var(--gold)}
+.modebar .val{font-family:var(--pixel);font-size:12px;color:var(--gold);min-width:120px}
+.chipbtn{font-size:12px;padding:3px 8px;border-radius:3px;border:1px solid #555;background:#2b2d2f;color:#ddd;cursor:pointer}
+.chipbtn:hover{border-color:var(--gold)}
+
+/* quiz bar */
+.quiz{display:none;background:#14301a;border:3px solid #000;box-shadow:inset 0 0 0 2px #3f7a2c;padding:10px 14px;margin:0 0 10px;align-items:center;gap:14px;flex-wrap:wrap}
+.quiz.on{display:flex}
+.quiz .q{font-size:17px;font-weight:600;flex:1;min-width:240px}
+.quiz .q b{color:var(--gold)}
+.quiz .stat{font-family:var(--pixel);font-size:10px;color:#cfe8c4}
+.quiz .fb{font-weight:600;min-width:140px}
+.fb.ok{color:#9ef07a}.fb.bad{color:#ff8a80}
+
+/* table */
+.tablewrap{overflow-x:auto;padding-bottom:6px}
+.ptable{display:grid;grid-template-columns:repeat(18,minmax(0,1fr));gap:3px;min-width:900px;container-type:inline-size;position:relative}
+.cell{position:relative;aspect-ratio:1/1.12;border:0;padding:3px 4px;text-align:left;cursor:pointer;color:#141414;
+  background:var(--c,#777);font:inherit;overflow:hidden;
+  box-shadow:inset -3px -3px 0 rgba(0,0,0,.28), inset 3px 3px 0 rgba(255,255,255,.35);
+  transition:transform .08s, filter .2s, opacity .2s}
+.cell:hover,.cell:focus-visible{transform:scale(1.18);z-index:5;outline:2px solid #fff;box-shadow:0 6px 18px rgba(0,0,0,.6), inset -3px -3px 0 rgba(0,0,0,.28), inset 3px 3px 0 rgba(255,255,255,.35)}
+.cell .z{font-size:max(9px,.75cqw);font-weight:600;opacity:.85;display:block;line-height:1}
+.cell .s{font-size:max(15px,2.05cqw);font-weight:800;display:block;line-height:1.05;margin-top:2px}
+.cell .n{font-size:max(7px,.66cqw);display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.2}
+.cell .rad{position:absolute;right:3px;top:2px;font-size:max(9px,.8cqw)}
+.cell .mc{position:absolute;right:3px;bottom:2px;width:max(7px,.6cqw);height:max(7px,.6cqw);background:#3f7a2c;border:1px solid #000;box-shadow:inset 0 2px 0 #7dc35a}
+.cell.light{color:#fff}
+.cell.dim{opacity:.18;filter:grayscale(1)}
+.cell.found{outline:3px solid var(--gold);z-index:4}
+.cell.good{animation:good .6s}
+.cell.wrong{animation:shake .4s}
+.cell.reveal{outline:4px solid #9ef07a;z-index:6;animation:pulse .5s infinite alternate}
+@keyframes good{0%{filter:brightness(2.2)}100%{filter:none}}
+@keyframes shake{0%,100%{translate:0}25%{translate:-4px}75%{translate:4px}}
+@keyframes pulse{to{transform:scale(1.2)}}
+.ph{display:flex;align-items:center;justify-content:center;font-size:max(9px,.8cqw);color:#222;background:var(--c);opacity:.65;text-align:center;line-height:1.2;aspect-ratio:1/1.12}
+.gap{grid-column:1/-1;height:10px}
+.glabel{font-family:var(--pixel);font-size:max(7px,.55cqw);color:var(--dim);text-align:center;align-self:end;padding-bottom:2px}
+.plabel{position:absolute;left:-22px;font-family:var(--pixel);font-size:9px;color:var(--dim)}
+
+/* preview box inside table */
+.preview{grid-column:3/13;grid-row:2/5;align-self:start;display:flex;gap:14px;align-items:center;padding:6px 10px;min-height:100%;pointer-events:none}
+.preview .big{width:clamp(80px,9cqw,130px);aspect-ratio:1/1.12;background:var(--c,#555);color:#141414;padding:6px 8px;box-shadow:inset -5px -5px 0 rgba(0,0,0,.28), inset 5px 5px 0 rgba(255,255,255,.35);flex:none}
+.preview .big .z{font-weight:700;font-size:max(11px,1cqw)}
+.preview .big .s{font-weight:800;font-size:max(28px,3.6cqw);line-height:1}
+.preview .big .m{font-size:max(10px,.85cqw)}
+.preview .txt{font-size:max(12px,1cqw);color:var(--muted)}
+.preview .txt h3{margin:0 0 2px;color:#fff;font-size:max(15px,1.5cqw)}
+.preview .txt .cat{display:inline-block;padding:1px 6px;font-size:max(10px,.8cqw);color:#141414;background:var(--c);margin-bottom:4px}
+
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;margin:10px 0 4px;font-size:13px;color:var(--muted)}
+.legend span{display:inline-flex;align-items:center;gap:6px;cursor:default}
+.legend i{width:14px;height:14px;display:inline-block;border:1px solid #000;box-shadow:inset -2px -2px 0 rgba(0,0,0,.25)}
+.legend .clk{cursor:pointer}
+.legend .clk:hover{color:#fff}
+
+/* learn box */
+.learn{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;margin-top:22px}
+.card{background:var(--panel);border:3px solid #000;box-shadow:inset -3px -3px 0 #1c1d1e, inset 3px 3px 0 #45484b;padding:14px 16px}
+.card h2{font-family:var(--pixel);font-size:12px;line-height:1.6;margin:0 0 8px;color:var(--gold)}
+.card p,.card li{font-size:14.5px;color:#ddd}
+.card ul{padding-left:18px;margin:6px 0}
+.anat{display:flex;gap:12px;align-items:center}
+.anat .demo{width:88px;flex:none;aspect-ratio:1/1.12;background:#e6c94a;color:#141414;padding:5px 7px;box-shadow:inset -4px -4px 0 rgba(0,0,0,.28), inset 4px 4px 0 rgba(255,255,255,.35)}
+.anat .demo .z{font-size:12px;font-weight:700}.anat .demo .s{font-size:30px;font-weight:800;line-height:1}.anat .demo .n{font-size:11px}
+
+/* modal */
+dialog{border:4px solid #000;background:#c6c6c6;color:#1b1b1b;padding:0;max-width:1080px;width:calc(100% - 20px);max-height:calc(100vh - 20px);
+  box-shadow:inset -4px -4px 0 #555, inset 4px 4px 0 #fff, 0 20px 60px rgba(0,0,0,.7)}
+dialog::backdrop{background:rgba(0,0,0,.72)}
+.mhead{display:flex;align-items:center;gap:14px;padding:14px 16px 8px;flex-wrap:wrap}
+.mhead .tile{width:78px;aspect-ratio:1/1.12;background:var(--c);padding:5px 7px;flex:none;box-shadow:inset -4px -4px 0 rgba(0,0,0,.3), inset 4px 4px 0 rgba(255,255,255,.4)}
+.mhead .tile .z{font-weight:700;font-size:12px}.mhead .tile .s{font-weight:800;font-size:30px;line-height:1}
+.mhead h2{margin:0;font-family:var(--pixel);font-size:clamp(14px,2.2vw,22px);line-height:1.4}
+.mhead .sub{color:#444;font-size:14px}
+.mhead .cat{display:inline-block;background:var(--c);padding:1px 8px;font-size:13px;font-weight:600;border:1px solid rgba(0,0,0,.4);margin-right:6px}
+.mhead .nav{margin-left:auto;display:flex;gap:6px}
+.mbody{display:grid;grid-template-columns:minmax(280px,380px) 1fr;gap:16px;padding:6px 16px 16px;overflow:auto;max-height:calc(100vh - 140px)}
+.vis{display:flex;flex-direction:column;gap:12px}
+.slot{background:#8b8b8b;border:2px solid #000;box-shadow:inset 3px 3px 0 #373737, inset -3px -3px 0 #fff;padding:10px}
+.slot h3{font-family:var(--pixel);font-size:10px;margin:0 0 8px;color:#fff;text-shadow:2px 2px 0 #3a3a3a}
+.slot.dark{background:#111;box-shadow:inset 3px 3px 0 #000, inset -3px -3px 0 #555}
+#bohr{width:100%;aspect-ratio:1;display:block}
+.bohrleg{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12px;color:#ddd;margin-top:6px}
+.bohrleg b{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:4px;vertical-align:-1px}
+.shells{font-family:var(--pixel);font-size:10px;color:var(--gold);margin-top:6px;line-height:1.8}
+.scene{height:190px;display:flex;align-items:center;justify-content:center;perspective:700px;cursor:grab;touch-action:none}
+.cube{width:110px;height:110px;position:relative;transform-style:preserve-3d;transform:rotateX(-24deg) rotateY(35deg)}
+.face{position:absolute;width:110px;height:110px;background-size:100% 100%;image-rendering:pixelated;backface-visibility:visible}
+.face.f1{transform:translateZ(55px);filter:brightness(.92)}
+.face.f2{transform:rotateY(180deg) translateZ(55px);filter:brightness(.7)}
+.face.f3{transform:rotateY(90deg) translateZ(55px);filter:brightness(.78)}
+.face.f4{transform:rotateY(-90deg) translateZ(55px);filter:brightness(.85)}
+.face.f5{transform:rotateX(90deg) translateZ(55px);filter:brightness(1.1)}
+.face.f6{transform:rotateX(-90deg) translateZ(55px);filter:brightness(.55)}
+.cube.gas .face{opacity:.82}
+.cube.radio{filter:drop-shadow(0 0 10px #7cff4f)}
+.blockcap{font-size:12.5px;color:#fff;text-align:center;text-shadow:1px 1px 0 #333}
+.info{display:flex;flex-direction:column;gap:12px;min-width:0}
+.props{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:6px}
+.prop{background:#dadada;border:2px solid #000;padding:6px 9px;box-shadow:inset -2px -2px 0 #9a9a9a, inset 2px 2px 0 #fff}
+.prop .k{font-size:11px;color:#555;text-transform:uppercase;letter-spacing:.03em}
+.prop .v{font-size:15px;font-weight:700}
+.prop .h{font-size:12px;color:#444}
+.sec{background:#e8e8e8;border:2px solid #000;padding:10px 12px;box-shadow:inset -2px -2px 0 #a9a9a9, inset 2px 2px 0 #fff}
+.sec h4{margin:0 0 4px;font-family:var(--pixel);font-size:10px;line-height:1.6}
+.sec p{margin:0;font-size:15px}
+.sec.mcsec{background:#d9ecd0}
+.sec.popsec{background:#f1e3f5}
+.closex{font-family:var(--pixel)}
+
+/* toasts */
+#toasts{position:fixed;right:14px;top:14px;display:flex;flex-direction:column;gap:8px;z-index:9999;pointer-events:none}
+.toast{background:#212121;border:3px solid #000;box-shadow:inset 0 0 0 2px #555;color:#fff;padding:10px 14px;min-width:260px;max-width:330px;display:flex;gap:10px;align-items:center;animation:tin .35s ease-out}
+.toast .ic{font-size:24px}
+.toast .t{font-family:var(--pixel);font-size:10px;color:#ffeb3b;line-height:1.6}
+.toast .d{font-size:13px;color:#ddd}
+@keyframes tin{from{transform:translateX(120%)}}
+
+footer{margin-top:28px;color:var(--dim);font-size:13px;border-top:1px solid var(--rule);padding-top:12px}
+
+@media (max-width:760px){
+  .mbody{grid-template-columns:1fr}
+  .preview{display:none}
+}
+@media (prefers-reduced-motion:reduce){ .cell{transition:none} }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="topbar">
+    <a class="brand" href="/">← dasatomic</a>
+    <div class="xpbox" title="Iskustvo: dobijaš ga kad otkriješ nov element ili tačno odgovoriš u kvizu">
+      <span class="xplevel" id="xpLevel">0</span>
+      <div style="flex:1">
+        <div class="xpbar"><i id="xpFill"></i></div>
+        <div class="xplabel" id="xpLabel">0 XP · otkriveno 0/118</div>
+      </div>
+    </div>
+  </div>
+
+  <h1>Periodni sistem <span class="hl">za rudare</span></h1>
+  <p class="lead">Svaki blok u Minecraft-u — kamen, voda, zlato, dijamant — u stvarnom svetu je napravljen od <b>hemijskih elemenata</b>. Ima ih 118 i svi su u ovoj tabeli. <b>Klikni na element</b> i vidi kako izgleda njegov atom, kakav bi bio kao Minecraft blok, koje osobine ima i gde ga srećeš u igrama, filmovima i oko sebe. Za svaki nov element dobijaš XP. 🟩 zeleni kvadratić = ima ga u Minecraft-u.</p>
+
+  <div class="controls">
+    <button class="btn on" data-mode="cat">Vrste</button>
+    <button class="btn" data-mode="state">Čvrsto/tečno/gas</button>
+    <button class="btn" data-mode="year">Otkriće</button>
+    <button class="btn" data-mode="mc">Minecraft</button>
+    <button class="btn" data-mode="dens">Gustina</button>
+    <input class="search" id="search" type="search" placeholder="Traži: zlato, Fe, iron, 26…" aria-label="Pretraga elemenata">
+    <button class="btn gold" id="quizBtn">⛏ Kviz</button>
+  </div>
+  <div class="modebar" id="modebar"></div>
+
+  <div class="quiz" id="quiz">
+    <div class="q" id="quizQ"></div>
+    <div class="fb" id="quizFb"></div>
+    <div class="stat" id="quizStat"></div>
+    <button class="btn" id="quizSkip">Preskoči</button>
+    <button class="btn" id="quizEnd">Kraj</button>
+  </div>
+
+  <div class="tablewrap"><div class="ptable" id="table"></div></div>
+  <div class="legend" id="legend"></div>
+
+  <div class="learn">
+    <div class="card">
+      <h2>Kako se čita polje</h2>
+      <div class="anat">
+        <div class="demo"><div class="z">26</div><div class="s">Fe</div><div class="n">Gvožđe</div></div>
+        <ul>
+          <li><b>26</b> — atomski broj = broj protona (i elektrona u neutralnom atomu)</li>
+          <li><b>Fe</b> — hemijski simbol (od latinskog <i>ferrum</i>)</li>
+          <li>Boja polja — vrsta elementa (metal, nemetal, plemeniti gas…)</li>
+        </ul>
+      </div>
+    </div>
+    <div class="card">
+      <h2>Pravila tabele</h2>
+      <ul>
+        <li><b>Perioda</b> (red) = broj energetskih nivoa (ljuski) u atomu.</li>
+        <li><b>Grupa</b> (kolona) — za glavne grupe (1, 2, 13–18) govori koliko elektrona ima u poslednjem nivou: grupa 1 → 1, grupa 17 → 7.</li>
+        <li>Elementi iste grupe se slično ponašaju: svi alkalni metali burno reaguju sa vodom, a plemeniti gasovi ni sa čim.</li>
+        <li>Ljuske se pune redom: najviše <b>2</b> u prvoj (K), <b>8</b> u drugoj (L)…</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h2>Minecraft hemija</h2>
+      <p>Minecraft <b>Education</b> izdanje ima pravu hemijsku laboratoriju: u <i>Element Constructor</i> podesiš broj protona, neutrona i elektrona i dobiješ blok elementa — svih 118! Od elemenata zatim praviš jedinjenja, balone, podvodne baklje i ledene bombe. Isprobaj kviz ⛏ gore — sva pitanja su o elementima koje znaš iz igre i filmova.</p>
+    </div>
+  </div>
+
+  <footer>
+    Napravljeno za radoznale sedmake · <a href="/">dasatomic</a> · Minecraft je zaštićeni znak kompanije Mojang/Microsoft; ova stranica nije s njima povezana, a svi „blokovi“ su nacrtani programom. Vrednosti su zaokružene; za elemente posle fermijuma mnoge osobine još niko nije izmerio.
+  </footer>
+</div>
+
+<dialog id="modal" aria-labelledby="mName">
+  <div class="mhead">
+    <div class="tile" id="mTile"></div>
+    <div>
+      <h2 id="mName"></h2>
+      <div class="sub" id="mSub"></div>
+    </div>
+    <div class="nav">
+      <button class="btn" id="mPrev" aria-label="Prethodni element">◀</button>
+      <button class="btn" id="mNext" aria-label="Sledeći element">▶</button>
+      <button class="btn closex" id="mClose" aria-label="Zatvori">✕</button>
+    </div>
+  </div>
+  <div class="mbody">
+    <div class="vis">
+      <div class="slot dark">
+        <h3>Atom (Borov model)</h3>
+        <canvas id="bohr" width="360" height="360"></canvas>
+        <div class="bohrleg">
+          <span><b style="background:#e9573f"></b>proton</span>
+          <span><b style="background:#9aa3ab"></b>neutron</span>
+          <span><b style="background:#4fc3f7"></b>elektron</span>
+          <span><b style="background:#ffd54a"></b>valentni elektron</span>
+        </div>
+        <div class="shells" id="mShells"></div>
+      </div>
+      <div class="slot">
+        <h3>Kao Minecraft blok</h3>
+        <div class="scene" id="scene"><div class="cube" id="cube">
+          <div class="face f1"></div><div class="face f2"></div><div class="face f3"></div>
+          <div class="face f4"></div><div class="face f5"></div><div class="face f6"></div>
+        </div></div>
+        <div class="blockcap" id="mBlockCap"></div>
+      </div>
+    </div>
+    <div class="info">
+      <div class="props" id="mProps"></div>
+      <div class="sec"><h4>📖 Ukratko</h4><p id="mO"></p></div>
+      <div class="sec"><h4>🔧 Gde se koristi</h4><p id="mU"></p></div>
+      <div class="sec mcsec"><h4>⛏ Minecraft veza</h4><p id="mM"></p></div>
+      <div class="sec popsec"><h4>🎬 Pop kultura i zanimljivosti</h4><p id="mP"></p></div>
+    </div>
+  </div>
+</dialog>
+
+<div id="toasts" aria-live="polite"></div>
+
+<script src="/assets/periodni/elements.js"></script>
+<script>
+{% raw %}
+(function(){
+"use strict";
+
+/* ---------- data ---------- */
+const CATS = {
+  am:{n:"Alkalni metali",c:"#ef6a5a"},
+  zm:{n:"Zemnoalkalni metali",c:"#ffa64d"},
+  pm:{n:"Prelazni metali",c:"#f2cf5b"},
+  om:{n:"Slabi (ostali) metali",c:"#93c565"},
+  ml:{n:"Metaloidi",c:"#4fd1c5"},
+  nm:{n:"Nemetali",c:"#69b3ee"},
+  hl:{n:"Halogeni elementi",c:"#9aa6ff"},
+  pg:{n:"Plemeniti gasovi",c:"#c88dff"},
+  ln:{n:"Lantanoidi",c:"#f59cc0"},
+  ak:{n:"Aktinoidi",c:"#d7b7a8"},
+  nn:{n:"Nepoznate osobine",c:"#8e9aa6"}
+};
+function position(z){
+  let period, group, frow=0;
+  if(z<=2){period=1;group=z===1?1:18}
+  else if(z<=10){period=2;group=z<=4?z-2:z+8}
+  else if(z<=18){period=3;group=z<=12?z-10:z}
+  else if(z<=36){period=4;group=z-18}
+  else if(z<=54){period=5;group=z-36}
+  else if(z<=86){period=6; if(z<=56)group=z-54; else if(z<=71){group=3;frow=1} else group=z-68}
+  else {period=7; if(z<=88)group=z-86; else if(z<=103){group=3;frow=2} else group=z-100}
+  // grid placement
+  let col=group,row=period;
+  if(frow){ row = frow===1?9:10; col = (z - (frow===1?57:89)) + 3 + 1; }
+  return {period,group,frow,col,row};
+}
+
+/* electron configuration by Madelung rule + known exceptions */
+const ORDER=["1s","2s","2p","3s","3p","4s","3d","4p","5s","4d","5p","6s","4f","5d","6p","7s","5f","6d","7p"];
+const CAP={s:2,p:6,d:10,f:14};
+const EXC={24:{"4s":1,"3d":5},29:{"4s":1,"3d":10},41:{"5s":1,"4d":4},42:{"5s":1,"4d":5},44:{"5s":1,"4d":7},45:{"5s":1,"4d":8},46:{"5s":0,"4d":10},47:{"5s":1,"4d":10},
+ 57:{"4f":0,"5d":1},58:{"4f":1,"5d":1},64:{"4f":7,"5d":1},78:{"6s":1,"5d":9},79:{"6s":1,"5d":10},89:{"5f":0,"6d":1},90:{"5f":0,"6d":2},91:{"5f":2,"6d":1},92:{"5f":3,"6d":1},93:{"5f":4,"6d":1},96:{"5f":7,"6d":1},103:{"6d":0,"7p":1}};
+function electronConfig(z){
+  const c={}; let left=z;
+  for(const s of ORDER){ if(!left)break; const k=Math.min(CAP[s[1]],left); c[s]=k; left-=k; }
+  if(EXC[z]) Object.assign(c,EXC[z]);
+  return c;
+}
+function shellsOf(c){
+  const sh=[0,0,0,0,0,0,0];
+  for(const s in c) sh[+s[0]-1]+=c[s];
+  while(sh.length&&!sh[sh.length-1]) sh.pop();
+  return sh;
+}
+const NOBLE=[2,10,18,36,54,86];
+const SUP={0:"⁰",1:"¹",2:"²",3:"³",4:"⁴",5:"⁵",6:"⁶",7:"⁷",8:"⁸",9:"⁹"};
+function sup(n){return String(n).split("").map(d=>SUP[d]).join("")}
+function configString(e){
+  const core=[...NOBLE].reverse().find(n=>n<e.z);
+  const base=core?electronConfig(core):{};
+  const parts=[];
+  for(const s of ORDER){ const v=e.config[s]||0, b=base[s]||0; if(v!==b||(!core&&v)) { if(v>0) parts.push(s+sup(v)); } }
+  return (core?"["+EL[core-1].sym+"] ":"")+parts.join(" ");
+}
+const ROMAN={1:"IA",2:"IIA",3:"IIIB",4:"IVB",5:"VB",6:"VIB",7:"VIIB",8:"VIIIB",9:"VIIIB",10:"VIIIB",11:"IB",12:"IIB",13:"IIIA",14:"IVA",15:"VA",16:"VIA",17:"VIIA",18:"VIIIA"};
+function valence(e){
+  if(e.frow) return null;
+  if(e.group===1||e.group===2) return e.group;
+  if(e.group>=13) return e.z===2?2:e.group-10;
+  return null;
+}
+
+const EL = window.ELEMENTS.map((a,i)=>{
+  const z=i+1;
+  const e={z,sym:a[0],name:a[1],en:a[2],mass:a[3],cat:a[4],phase:a[5],melt:a[6],boil:a[7],dens:a[8],eneg:a[9],year:a[10],color:a[11],o:a[12],u:a[13],m:a[14],p:a[15],mc:!!a[16]};
+  e.radio = z===43||z===61||z>=84;
+  Object.assign(e,position(z));
+  e.config = electronConfig(z);
+  e.shells = shellsOf(e.config);
+  e.neutrons = Math.max(0,Math.round(e.mass)-z);
+  return e;
+});
+const BY_SYM = Object.fromEntries(EL.map(e=>[e.sym.toLowerCase(),e]));
+
+/* ---------- helpers ---------- */
+const $=s=>document.querySelector(s);
+const fmt=(n,d=2)=>n==null?"—":Number(n).toLocaleString("sr-Latn",{maximumFractionDigits:d});
+function hex2rgb(h){h=h.replace("#","");return [parseInt(h.slice(0,2),16),parseInt(h.slice(2,4),16),parseInt(h.slice(4,6),16)]}
+function rgb2hex(r,g,b){return "#"+[r,g,b].map(v=>Math.max(0,Math.min(255,Math.round(v))).toString(16).padStart(2,"0")).join("")}
+function lum(h){const [r,g,b]=hex2rgb(h);return (0.299*r+0.587*g+0.114*b)/255}
+function mix(a,b,t){const A=hex2rgb(a),B=hex2rgb(b);return rgb2hex(A[0]+(B[0]-A[0])*t,A[1]+(B[1]-A[1])*t,A[2]+(B[2]-A[2])*t)}
+function norm(s){return s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/đ/g,"dj")}
+function rng(seed){return function(){seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+const store={
+  get(k,d){try{return JSON.parse(localStorage.getItem("ps_"+k))??d}catch(_){return d}},
+  set(k,v){try{localStorage.setItem("ps_"+k,JSON.stringify(v))}catch(_){}}
+};
+function yearLabel(y){return y===-1?"antika":String(y)}
+function stateAt(e,T){
+  if(e.melt==null) return "?";
+  if(T<e.melt) return "s";
+  if(e.boil==null||T<e.boil) return e.melt===e.boil?"g":"l";
+  return "g";
+}
+const STATE_N={s:"čvrsto",l:"tečno",g:"gas","?":"nepoznato"};
+
+/* ---------- table ---------- */
+const table=$("#table");
+const cells={};
+function buildTable(){
+  // group labels
+  for(let g=1;g<=18;g++){
+    const d=document.createElement("div"); d.className="glabel"; d.textContent=g;
+    d.title="Grupa "+g+" ("+ROMAN[g]+")";
+    d.style.gridColumn=g; d.style.gridRow=1; table.appendChild(d);
+  }
+  const prev=document.createElement("div"); prev.className="preview"; prev.id="preview";
+  table.appendChild(prev);
+  for(const e of EL){
+    const b=document.createElement("button");
+    b.className="cell"; b.type="button";
+    b.style.gridColumn=e.col; b.style.gridRow=e.row+1;
+    b.innerHTML=`<span class="z">${e.z}</span><span class="s">${e.sym}</span><span class="n">${e.name}</span>${e.radio?'<span class="rad" title="radioaktivan">☢</span>':""}${e.mc?'<span class="mc" title="ima ga u Minecraft-u"></span>':""}`;
+    b.setAttribute("aria-label",`${e.name}, ${e.sym}, atomski broj ${e.z}`);
+    b.addEventListener("click",()=>onCell(e));
+    b.addEventListener("mouseenter",()=>showPreview(e));
+    b.addEventListener("focus",()=>showPreview(e));
+    cells[e.z]=b; table.appendChild(b);
+  }
+  const ph=(row,txt,cat)=>{const d=document.createElement("div");d.className="ph";d.style.gridColumn=3;d.style.gridRow=row;d.style.setProperty("--c",CATS[cat].c);d.textContent=txt;table.appendChild(d)};
+  ph(7,"57–71","ln"); ph(8,"89–103","ak");
+  const gap=document.createElement("div"); gap.className="gap"; gap.style.gridRow=9; table.appendChild(gap);
+  const lab=(row,txt)=>{const d=document.createElement("div");d.className="glabel";d.style.gridColumn="1/3";d.style.gridRow=row;d.style.alignSelf="center";d.textContent=txt;table.appendChild(d)};
+  lab(10,"lantanoidi →"); lab(11,"aktinoidi →");
+  showPreview(null);
+}
+function showPreview(e){
+  const p=$("#preview");
+  if(!e){p.innerHTML=`<div class="txt"><h3>Pređi mišem preko elementa</h3>…a onda klikni da vidiš atom i blok.</div>`;return}
+  const c=cells[e.z].style.getPropertyValue("--c")||CATS[e.cat].c;
+  p.innerHTML=`<div class="big" style="--c:${c}"><div class="z">${e.z}</div><div class="s">${e.sym}</div><div class="m">${fmt(e.mass,3)}</div></div>
+   <div class="txt"><span class="cat" style="--c:${CATS[e.cat].c}">${CATS[e.cat].n}</span><h3>${e.name} <span style="color:var(--dim);font-weight:400">· ${e.en}</span></h3>${e.o.split(". ")[0]}.</div>`;
+}
+
+/* ---------- modes ---------- */
+let mode="cat", T=20, Y=2026, searchQ="";
+function colorFor(e){
+  switch(mode){
+    case "cat": return {c:CATS[e.cat].c};
+    case "state":{const s=stateAt(e,T); return {c:{s:"#b9a58c",l:"#4fc3f7",g:"#fff59d","?":"#5d6b75"}[s]}}
+    case "year":{
+      if(e.year>Y) return {c:"#555",dim:true};
+      const y=e.year; const c=y===-1?"#d7ccc8":y<1800?"#ffcc80":y<1900?"#a5d6a7":y<1950?"#81d4fa":"#ce93d8";
+      return {c};
+    }
+    case "mc": return e.mc?{c:"#7cc35a"}:{c:"#666",dim:true};
+    case "dens":{
+      if(e.dens==null) return {c:"#5d6b75"};
+      const t=Math.max(0,Math.min(1,(Math.log10(e.dens)+4.2)/5.6));
+      return {c: t<.5?mix("#fff8d6","#f2a541",t*2):mix("#f2a541","#7a1d1d",(t-.5)*2)};
+    }
+  }
+}
+function paint(){
+  const q=norm(searchQ.trim());
+  for(const e of EL){
+    const b=cells[e.z], r=colorFor(e);
+    b.style.setProperty("--c",r.c);
+    b.classList.toggle("light",lum(r.c)<.45);
+    let dim=!!r.dim, found=false;
+    if(q){
+      const hit = norm(e.name).includes(q)||norm(e.en).includes(q)||e.sym.toLowerCase()===q||String(e.z)===q||(q.length>1&&e.sym.toLowerCase().startsWith(q));
+      dim = dim || !hit; found=hit;
+    }
+    b.classList.toggle("dim",dim); b.classList.toggle("found",found&&q.length>0);
+  }
+  renderLegend(); renderModebar();
+}
+function renderLegend(){
+  const L=$("#legend"); let h="";
+  if(mode==="cat") h=Object.entries(CATS).map(([k,v])=>`<span class="clk" data-cat="${k}"><i style="background:${v.c}"></i>${v.n}</span>`).join("")+`<span>☢ radioaktivan</span><span><i style="background:#3f7a2c"></i>ima u Minecraft-u</span>`;
+  if(mode==="state") h=[["#b9a58c","čvrsto"],["#4fc3f7","tečno"],["#fff59d","gas"],["#5d6b75","nepoznato"]].map(([c,n])=>`<span><i style="background:${c}"></i>${n}</span>`).join("");
+  if(mode==="year") h=[["#d7ccc8","antika"],["#ffcc80","do 1800."],["#a5d6a7","1800–1899"],["#81d4fa","1900–1949"],["#ce93d8","od 1950."]].map(([c,n])=>`<span><i style="background:${c}"></i>${n}</span>`).join("");
+  if(mode==="mc") h=`<span><i style="background:#7cc35a"></i>od njega su napravljeni pravi blokovi/predmeti iz igre (voda, pesak, ugalj, dijamant, gvožđe, bakar, zlato, smaragd, barut, kosti…)</span>`;
+  if(mode==="dens") h=`<span><i style="background:#fff8d6"></i>lagan (gasovi)</span><span><i style="background:#f2a541"></i>srednje</span><span><i style="background:#7a1d1d"></i>najteži (osmijum: 22,6 g/cm³)</span><span>voda = 1 g/cm³</span>`;
+  L.innerHTML=h;
+  L.querySelectorAll("[data-cat]").forEach(s=>{
+    s.addEventListener("mouseenter",()=>EL.forEach(e=>cells[e.z].classList.toggle("dim",e.cat!==s.dataset.cat)));
+    s.addEventListener("mouseleave",paint);
+  });
+}
+let playTimer=null;
+function renderModebar(){
+  const M=$("#modebar");
+  if(M.dataset.mode===mode){updateModeVal();return}
+  M.dataset.mode=mode;
+  if(playTimer){clearInterval(playTimer);playTimer=null}
+  if(mode==="state"){
+    M.innerHTML=`Temperatura: <input type="range" id="tR" min="-273" max="6000" value="${T}"> <span class="val" id="tV"></span>
+      ${[[-273,"apsolutna nula"],[-89,"Antarktik"],[20,"soba"],[100,"voda ključa"],[1150,"lava"],[3422,"topi se volfram"],[5500,"površina Sunca"]].map(([t,n])=>`<button class="chipbtn" data-t="${t}">${n}</button>`).join("")}`;
+    $("#tR").addEventListener("input",ev=>{T=+ev.target.value;paint()});
+    M.querySelectorAll("[data-t]").forEach(b=>b.onclick=()=>{T=+b.dataset.t;$("#tR").value=T;paint()});
+  } else if(mode==="year"){
+    M.innerHTML=`Godina: <input type="range" id="yR" min="1600" max="2026" value="${Y}"> <span class="val" id="yV"></span> <button class="chipbtn" id="yPlay">▶ pusti istoriju</button>`;
+    $("#yR").addEventListener("input",ev=>{Y=+ev.target.value;paint()});
+    $("#yPlay").onclick=()=>{
+      if(playTimer){clearInterval(playTimer);playTimer=null;return}
+      Y=1600; playTimer=setInterval(()=>{Y+=4; if(Y>=2026){Y=2026;clearInterval(playTimer);playTimer=null} $("#yR").value=Y; paint()},60);
+    };
+  } else if(mode==="mc"){
+    M.innerHTML=`Elementi od kojih su napravljeni pravi Minecraft blokovi i predmeti. Klikni na bilo koji element — <b>svaki</b> ima svoju Minecraft vezu!`;
+  } else if(mode==="dens"){
+    M.innerHTML=`Gustina: koliko je težak komad iste veličine. Sve svetlije od vode pliva, sve tamnije tone.`;
+  } else M.innerHTML=`Mendeljejev je 1869. složio elemente po masi i ostavio prazna mesta za one koje niko još nije otkrio. Pređi mišem preko vrste u legendi da je istakneš.`;
+  updateModeVal();
+}
+function updateModeVal(){
+  if(mode==="state"&&$("#tV")){
+    const c={s:0,l:0,g:0}; EL.forEach(e=>{const s=stateAt(e,T); if(c[s]!=null)c[s]++});
+    $("#tV").textContent=`${T} °C`;
+    $("#tV").title=`čvrsto ${c.s}, tečno ${c.l}, gas ${c.g}`;
+    $("#tV").innerHTML=`${T} °C <span style="font-family:Inter;color:var(--muted);font-size:13px">· čvrsto ${c.s} · tečno ${c.l} · gas ${c.g}</span>`;
+  }
+  if(mode==="year"&&$("#yV")){
+    const n=EL.filter(e=>e.year<=Y).length;
+    $("#yV").innerHTML=`${Y}. <span style="font-family:Inter;color:var(--muted);font-size:13px">· poznato ${n} elemenata</span>`;
+  }
+}
+document.querySelectorAll("[data-mode]").forEach(b=>b.addEventListener("click",()=>{
+  mode=b.dataset.mode;
+  document.querySelectorAll("[data-mode]").forEach(x=>x.classList.toggle("on",x===b));
+  paint();
+}));
+$("#search").addEventListener("input",ev=>{searchQ=ev.target.value;paint()});
+$("#search").addEventListener("keydown",ev=>{
+  if(ev.key==="Enter"){const q=norm(searchQ.trim()); const e=EL.find(e=>e.sym.toLowerCase()===q||String(e.z)===q)||EL.find(e=>norm(e.name).startsWith(q)||norm(e.en).startsWith(q)); if(e) openModal(e)}
+});
+
+/* ---------- XP & achievements ---------- */
+let seen=new Set(store.get("seen",[])), xp=store.get("xp",0), ach=new Set(store.get("ach",[]));
+function levelOf(x){return Math.floor(Math.sqrt(x/20))}
+function renderXP(){
+  const L=levelOf(xp), a=20*L*L, b=20*(L+1)*(L+1);
+  $("#xpLevel").textContent=L;
+  $("#xpFill").style.width=((xp-a)/(b-a)*100)+"%";
+  $("#xpLabel").textContent=`${xp} XP · otkriveno ${seen.size}/118`;
+}
+function addXP(n){const before=levelOf(xp); xp+=n; store.set("xp",xp); renderXP(); if(levelOf(xp)>before) toast("⭐","Novi nivo!",`Sada si nivo ${levelOf(xp)}.`)}
+function toast(ic,t,d){
+  const el=document.createElement("div"); el.className="toast";
+  el.innerHTML=`<div class="ic">${ic}</div><div><div class="t">${t}</div><div class="d">${d}</div></div>`;
+  $("#toasts").appendChild(el); setTimeout(()=>el.remove(),4200);
+}
+const ACH=[
+  ["first","⛏","Prvi korak u rudnik","Otvorio si prvi element.",()=>seen.size>=1],
+  ["fe","🛡","Nabavi opremu","Otkrio si gvožđe — srce svakog rudnika.",()=>seen.has(26)],
+  ["c","💎","Dijamanti!","Ugljenik: od uglja do dijamanta.",()=>seen.has(6)],
+  ["au","🐷","Piglinova radost","Pronašao si zlato.",()=>seen.has(79)],
+  ["cu","🟠","Bakarno doba","Otkrio si bakar — koji zeleni kao u igri.",()=>seen.has(29)],
+  ["noble","👑","Plemenita družina","Otvorio si sve plemenite gasove.",()=>[2,10,18,36,54,86,118].every(z=>seen.has(z))],
+  ["rad","☢","Oprezno, zrači!","Otvorio si 10 radioaktivnih elemenata.",()=>EL.filter(e=>e.radio&&seen.has(e.z)).length>=10],
+  ["mc","🟩","Minecraft hemičar","Otvorio si sve elemente iz Minecraft-a.",()=>EL.filter(e=>e.mc).every(e=>seen.has(e.z))],
+  ["s10","🔎","Istraživač","Otkrio si 10 elemenata.",()=>seen.size>=10],
+  ["s40","🧪","Šegrt hemičar","Otkrio si 40 elemenata.",()=>seen.size>=40],
+  ["s118","🏆","Gospodar tabele","Otkrio si svih 118 elemenata!",()=>seen.size>=118],
+  ["q5","🔥","U plamenu","5 tačnih odgovora zaredom u kvizu.",()=>quiz.best>=5],
+  ["q15","🧠","Profesor","15 tačnih odgovora zaredom u kvizu!",()=>quiz.best>=15]
+];
+function checkAch(){
+  for(const [id,ic,t,d,f] of ACH){ if(!ach.has(id)&&f()){ach.add(id);store.set("ach",[...ach]);toast(ic,"Dostignuće!",`<b>${t}</b> — ${d}`);addXP(15)} }
+}
+
+/* ---------- modal ---------- */
+const modal=$("#modal"); let cur=null, raf=0;
+function prop(k,v,h){return `<div class="prop"><div class="k">${k}</div><div class="v">${v}</div>${h?`<div class="h">${h}</div>`:""}</div>`}
+function openModal(e){
+  cur=e;
+  if(!seen.has(e.z)){seen.add(e.z);store.set("seen",[...seen]);addXP(5)}
+  checkAch();
+  const c=CATS[e.cat].c;
+  $("#mTile").style.setProperty("--c",c);
+  $("#mTile").innerHTML=`<div class="z">${e.z}</div><div class="s">${e.sym}</div>`;
+  $("#mName").textContent=e.name;
+  $("#mSub").innerHTML=`<span class="cat" style="--c:${c}">${CATS[e.cat].n}</span> engleski: <b>${e.en}</b>${e.radio?" · ☢ radioaktivan":""}`;
+  const val=valence(e);
+  const metal={am:"metal",zm:"metal",pm:"metal",om:"metal",ln:"metal",ak:"metal",ml:"metaloid (polumetal)",nm:"nemetal",hl:"nemetal",pg:"nemetal (plemeniti gas)",nn:"verovatno metal"}[e.cat];
+  let densH="";
+  if(e.dens!=null){
+    if(e.phase==="g"){const r=e.dens/0.0012; densH = r<1?`${fmt(1/r,1)} puta lakši od vazduha — balon sa njim leti!`:`${fmt(r,1)} puta teži od vazduha — spušta se ka podu`}
+    else densH = e.dens<1?"lakši od vode — pliva!":`${fmt(e.dens,1)} puta teži od iste količine vode`;
+  }
+  const stateTxt = e.z>=104 ? "verovatno čvrsto (nije izmereno)" : STATE_N[e.phase];
+  const melt = e.melt==null?"—":(e.melt===e.boil?`sublimira na ${fmt(e.melt,0)} °C`:`${fmt(e.melt,0)} °C`);
+  const groupTxt = e.frow ? (e.frow===1?"lantanoidi (f-blok)":"aktinoidi (f-blok)") : `${e.group} (${ROMAN[e.group]})`;
+  $("#mProps").innerHTML=
+    prop("Atomski broj",e.z,"= broj protona")+
+    prop("Relativna atomska masa",e.radio&&!(e.z===90||e.z===91||e.z===92)?`[${Math.round(e.mass)}]`:fmt(e.mass,3),e.radio&&!(e.z>=90&&e.z<=92)?"najstabilniji izotop":"")+
+    prop("Čestice",`${e.z} p⁺ · ${e.neutrons} n⁰ · ${e.z} e⁻`,"protoni · neutroni (najčešće) · elektroni")+
+    prop("Perioda / grupa",`${e.period} / ${groupTxt}`,`${e.period} energetsk${e.period===1?"i nivo":e.period<5?"a nivoa":"ih nivoa"}`)+
+    prop("Elektroni po nivoima",e.shells.join(", "),val!=null?`valentnih elektrona: ${val}`:"")+
+    prop("Elektronska konfiguracija",configString(e),"")+
+    prop("Na sobnoj temperaturi",stateTxt,metal)+
+    prop("Tačka topljenja",melt,"")+
+    prop("Tačka ključanja",e.boil==null||e.melt===e.boil?"—":`${fmt(e.boil,0)} °C`,"")+
+    prop("Gustina",e.dens==null?"—":`${fmt(e.dens,e.dens<0.01?5:2)} g/cm³`,densH)+
+    prop("Elektronegativnost",e.eneg==null?"—":fmt(e.eneg,2),"koliko jako privlači elektrone (max 3,98)")+
+    prop("Otkriven",yearLabel(e.year),e.year===-1?"poznat od davnina":"");
+  $("#mO").textContent=e.o; $("#mU").textContent=e.u; $("#mM").textContent=e.m; $("#mP").textContent=e.p;
+  const K="KLMNOPQ";
+  $("#mShells").innerHTML=e.shells.map((n,i)=>`${K[i]}:${n}`).join(" &nbsp;");
+  setupBlock(e);
+  if(!modal.open) modal.showModal();
+  cancelAnimationFrame(raf); t0=performance.now(); loop();
+}
+$("#mClose").onclick=()=>modal.close();
+$("#mPrev").onclick=()=>openModal(EL[(cur.z+116)%118]);
+$("#mNext").onclick=()=>openModal(EL[cur.z%118]);
+modal.addEventListener("close",()=>cancelAnimationFrame(raf));
+modal.addEventListener("click",ev=>{if(ev.target===modal) modal.close()});
+document.addEventListener("keydown",ev=>{
+  if(!modal.open) return;
+  if(ev.key==="ArrowRight") $("#mNext").click();
+  if(ev.key==="ArrowLeft") $("#mPrev").click();
+});
+
+/* ---------- Bohr model ---------- */
+const cv=$("#bohr"), ctx=cv.getContext("2d"); let t0=0;
+function sizeCanvas(){const d=Math.min(2,window.devicePixelRatio||1);const w=cv.clientWidth||340;cv.width=w*d;cv.height=w*d;ctx.setTransform(d,0,0,d,0,0);return w}
+function ball(x,y,r,col){
+  const g=ctx.createRadialGradient(x-r*.35,y-r*.35,r*.1,x,y,r);
+  g.addColorStop(0,"#fff");g.addColorStop(.25,col);g.addColorStop(1,mix(col,"#000000",.45));
+  ctx.fillStyle=g;ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();
+}
+function drawBohr(e,t){
+  const W=cv.clientWidth||340; if(Math.abs(cv.width/(Math.min(2,window.devicePixelRatio||1))-W)>1) sizeCanvas();
+  ctx.clearRect(0,0,W,W);
+  const cx=W/2, cy=W/2, R=W/2-10, n=e.shells.length;
+  const total=e.z+e.neutrons, shown=Math.min(total,70);
+  const rn=Math.min(R*.2, 7+Math.sqrt(shown)*2.4);
+  const r0=rn+12, step=(R-r0)/Math.max(1,n-1||1);
+  // glow
+  const gl=ctx.createRadialGradient(cx,cy,0,cx,cy,rn*2.2);
+  gl.addColorStop(0,e.radio?"rgba(124,255,79,.35)":"rgba(255,120,80,.25)");gl.addColorStop(1,"rgba(0,0,0,0)");
+  ctx.fillStyle=gl;ctx.beginPath();ctx.arc(cx,cy,rn*2.2,0,Math.PI*2);ctx.fill();
+  // nucleus (sunflower packing), with a little jiggle for radioactive atoms
+  const pr=Math.max(2.2,rn/Math.sqrt(shown)*0.95);
+  const jig=e.radio?1.2:0;
+  for(let i=shown-1;i>=0;i--){
+    const a=i*2.39996, rr=(rn-pr)*Math.sqrt((i+.5)/shown);
+    const isP=Math.floor((i+1)*e.z/total)>Math.floor(i*e.z/total);
+    const jx=jig*Math.sin(t*20+i*1.7), jy=jig*Math.cos(t*23+i*2.3);
+    ball(cx+rr*Math.cos(a)+jx, cy+rr*Math.sin(a)+jy, pr, isP?"#e9573f":"#9aa3ab");
+  }
+  // shells & electrons
+  for(let s=0;s<n;s++){
+    const r = n===1? (r0+R)/2 : r0+s*step;
+    ctx.strokeStyle="rgba(255,255,255,.22)";ctx.lineWidth=1.2;ctx.setLineDash([3,4]);
+    ctx.beginPath();ctx.arc(cx,cy,r,0,Math.PI*2);ctx.stroke();ctx.setLineDash([]);
+    const k=e.shells[s], outer=s===n-1, w=(0.9/(s+1))*(s%2?-1:1);
+    const er=k>18?2.6:k>8?3.2:4.2;
+    for(let j=0;j<k;j++){
+      const a=j/k*Math.PI*2+t*w;
+      const x=cx+r*Math.cos(a), y=cy+r*Math.sin(a);
+      if(outer){ctx.fillStyle="rgba(255,213,74,.25)";ctx.beginPath();ctx.arc(x,y,er*2.2,0,Math.PI*2);ctx.fill()}
+      ball(x,y,er,outer?"#ffd54a":"#4fc3f7");
+    }
+    ctx.fillStyle="rgba(255,255,255,.75)";ctx.font="bold 11px Inter,sans-serif";ctx.textAlign="left";
+    ctx.fillText("KLMNOPQ"[s]+" "+k, cx+r*Math.cos(-0.55)+4, cy+r*Math.sin(-0.55)-3);
+  }
+  ctx.fillStyle="#fff";ctx.font="bold 12px Inter,sans-serif";ctx.textAlign="center";
+  if(total>shown){ctx.fillText(`jezgro: ${e.z} p⁺ + ${e.neutrons} n⁰`,cx,W-4)}
+}
+
+/* ---------- Minecraft-style block ---------- */
+const tc=document.createElement("canvas"); tc.width=tc.height=16; const tx=tc.getContext("2d");
+let blockKind="metal";
+const ORE={6:["#1c1c1c","#5ef2e6"],26:["#d8af93","#b88a6a"],29:["#e07a4f","#5fb39a"],79:["#fcee4b","#e3a81b"]};
+function px(x,y,c){tx.fillStyle=c;tx.fillRect(x,y,1,1)}
+function shade(h,f){const [r,g,b]=hex2rgb(h);return rgb2hex(r*f,g*f,b*f)}
+function makeTexture(e,t){
+  tx.clearRect(0,0,16,16);
+  const R=rng(e.z*7919+1);
+  const col=e.color;
+  if(ORE[e.z]){
+    for(let y=0;y<16;y++)for(let x=0;x<16;x++) px(x,y,shade("#7f7f7f",0.82+R()*0.3));
+    const [a,b]=ORE[e.z];
+    const blobs=e.z===6?[[3,3,a],[10,4,a],[5,10,b],[11,11,a],[12,9,b]]:[[3,3,a],[10,4,a],[5,10,a],[11,11,a],[8,7,b]];
+    for(const [bx,by,c] of blobs){for(let i=0;i<5;i++){const x=bx+Math.floor(R()*3)-1,y=by+Math.floor(R()*3)-1; px(x,y,shade(c,0.85+R()*0.3))}}
+  } else if(e.cat==="nn"){
+    for(let y=0;y<16;y++)for(let x=0;x<16;x++) px(x,y,shade("#3b2a5a",0.7+R()*0.6));
+    const q=["0110","1001","0010","0100","0000","0100"]; // pixel "?"
+    const off=Math.floor(t*2)%2;
+    q.forEach((row,yy)=>row.split("").forEach((v,xx)=>{if(v==="1")px(6+xx,4+yy+off,"#d9c2ff")}));
+    if(R()<.5) for(let i=0;i<3;i++) px(Math.floor(Math.random()*16),Math.floor(Math.random()*16),"#ff5cf4");
+  } else if(e.phase==="g"){
+    for(let i=0;i<16;i++){px(i,0,"rgba(255,255,255,.85)");px(0,i,"rgba(255,255,255,.85)");px(i,15,"rgba(170,190,200,.9)");px(15,i,"rgba(170,190,200,.9)")}
+    for(let y=1;y<15;y++)for(let x=1;x<15;x++) px(x,y,"rgba(200,230,255,.10)");
+    px(2,2,"rgba(255,255,255,.9)");px(3,2,"rgba(255,255,255,.6)");px(2,3,"rgba(255,255,255,.6)");
+    for(let i=0;i<9;i++){
+      const sx=R()*14, sy=R()*14, vx=R()*2-1, vy=R()*2-1;
+      const x=1+((sx+vx*t*3)%14+14)%14, y=1+((sy+vy*t*3)%14+14)%14;
+      px(Math.floor(x),Math.floor(y),col);
+      tx.globalAlpha=.4; px(Math.floor(x)+1,Math.floor(y),col); tx.globalAlpha=1;
+    }
+  } else if(e.phase==="l"){
+    for(let y=0;y<16;y++)for(let x=0;x<16;x++){
+      const w=Math.sin(x*0.8+t*3+y*0.5)*0.5+Math.sin(y*1.1-t*2)*0.5;
+      px(x,y,shade(col,0.85+w*0.18));
+    }
+    for(let i=0;i<4;i++){const x=Math.floor((i*5+t*4)%16), y=Math.floor((i*7+t*2)%16); px(x,y,shade(col,1.35))}
+  } else if(e.z===83){ // bismuth rainbow hopper crystal
+    const rb=["#d36bd9","#6bb7e8","#71e0a6","#f2d45c","#e88a5b"];
+    for(let y=0;y<16;y++)for(let x=0;x<16;x++){
+      const d=Math.max(Math.abs(x-7.5),Math.abs(y-7.5)); const ring=Math.floor(d/2);
+      px(x,y,shade(rb[(ring+Math.floor(t*1.5))%rb.length],0.8+((x+y)%2)*0.15));
+    }
+  } else if(["nm","ml","hl"].includes(e.cat)){
+    for(let y=0;y<16;y++)for(let x=0;x<16;x++) px(x,y,shade(col,0.75+R()*0.45));
+    for(let i=0;i<6;i++){const x=Math.floor(R()*16),y=Math.floor(R()*16);px(x,y,shade(col,1.5));}
+    for(let i=0;i<5;i++){const x=Math.floor(R()*15),y=Math.floor(R()*15);px(x,y,shade(col,0.5));px(x+1,y,shade(col,0.55))}
+  } else { // metal block
+    for(let y=0;y<16;y++)for(let x=0;x<16;x++) px(x,y,shade(col,0.9+R()*0.12));
+    for(let i=0;i<16;i++){px(i,0,shade(col,1.25));px(0,i,shade(col,1.2));px(i,15,shade(col,0.62));px(15,i,shade(col,0.68))}
+    for(let i=0;i<5;i++){px(3+i,3+i,shade(col,1.22));px(4+i,3+i,shade(col,1.1))}
+    for(let i=0;i<3;i++){px(10+i,9+i,shade(col,1.18))}
+    px(2,13,shade(col,0.75));px(13,2,shade(col,0.75));
+  }
+  if(e.radio){
+    for(let i=0;i<5;i++){ if(Math.random()<.6) px(Math.floor(Math.random()*16),Math.floor(Math.random()*16),"#8cff5a") }
+  }
+  return tc.toDataURL();
+}
+let lastTex=0, rotY=35, rotX=-24, dragging=null, autoSpin=true;
+const cube=$("#cube"), faces=[...cube.querySelectorAll(".face")];
+function setupBlock(e){
+  cube.className="cube"+(e.phase==="g"&&e.cat!=="nn"?" gas":"")+(e.radio?" radio":"");
+  const st=e.z>=104?"nepoznato":STATE_N[e.phase];
+  let cap;
+  if(ORE[e.z]) cap=`Ruda u kamenu — baš kako se kopa i u igri.`;
+  else if(e.cat==="nn") cap=`Niko ga nikada nije video — postoji samo nekoliko atoma.`;
+  else if(e.phase==="g") cap=`Gas na sobnoj temperaturi — „blok“ bi bio staklena kutija puna gasa.`;
+  else if(e.phase==="l") cap=`Tečan na sobnoj temperaturi — kao voda ili lava.`;
+  else if(e.z===83) cap=`Kristal bizmuta: prave duginske stepenice!`;
+  else cap=`Čvrst na sobnoj temperaturi (${["nm","ml","hl"].includes(e.cat)?"kristal/prah":"metalni blok"}).`;
+  if(e.radio) cap+=` ☢ Radioaktivan — zato svetli zeleno (u stvarnosti zračenje se ne vidi).`;
+  $("#mBlockCap").textContent=cap;
+  const url=makeTexture(e,0); faces.forEach(f=>f.style.backgroundImage=`url(${url})`);
+  blockKind = (e.phase!=="s"||e.radio||e.cat==="nn"||e.z===83)?"anim":"static";
+}
+const scene=$("#scene");
+scene.addEventListener("pointerdown",ev=>{dragging={x:ev.clientX,y:ev.clientY,ry:rotY,rx:rotX};autoSpin=false;scene.setPointerCapture(ev.pointerId)});
+scene.addEventListener("pointermove",ev=>{if(!dragging)return;rotY=dragging.ry+(ev.clientX-dragging.x)*0.6;rotX=Math.max(-80,Math.min(80,dragging.rx-(ev.clientY-dragging.y)*0.6))});
+scene.addEventListener("pointerup",()=>{dragging=null;setTimeout(()=>autoSpin=true,2500)});
+
+function loop(){
+  const t=(performance.now()-t0)/1000;
+  drawBohr(cur,t);
+  if(autoSpin) rotY+=0.35;
+  cube.style.transform=`rotateX(${rotX}deg) rotateY(${rotY}deg)`;
+  if(blockKind==="anim"&&performance.now()-lastTex>140){
+    lastTex=performance.now(); const url=makeTexture(cur,t); faces.forEach(f=>f.style.backgroundImage=`url(${url})`);
+  }
+  raf=requestAnimationFrame(loop);
+}
+
+/* ---------- quiz ---------- */
+const RIDDLES=[
+ ["Od čega su napravljeni dijamanti — i u Minecraft-u i u stvarnosti?","C"],
+ ["Koji metal piglini najviše vole?","Au"],
+ ["Koji metal u Minecraft-u postaje zelen kako stari?","Cu"],
+ ["Od kog metala je napravljen golem koji čuva selo?","Fe"],
+ ["Koji gas ti nestaje kad su ti pod vodom mehurići na nuli?","O"],
+ ["Pesak se u peći topi u staklo. Koji element je u pesku pored kiseonika?","Si"],
+ ["Supermen rendgen-vidom ne može da vidi kroz koji metal?","Pb"],
+ ["Kojim gasom su punjeni baloni u filmu „Gore“?","He"],
+ ["Koji element je dobio ime po bogu groma Toru?","Th"],
+ ["Šta pokreće DeLorean u filmu „Povratak u budućnost“?","Pu"],
+ ["Koji metal je tečan na sobnoj temperaturi?","Hg"],
+ ["Koji element, zajedno sa kiseonikom, čini vodu?","H"],
+ ["Koji element boji vatromet u jarko crveno?","Sr"],
+ ["Koji element boji vatromet u zeleno?","Ba"],
+ ["Koji gas svetli narandžasto-crveno u svetlećim reklamama?","Ne"],
+ ["Kristali kog elementa izgledaju kao Minecraft stepenice u duginim bojama?","Bi"],
+ ["Koji element je u baterijama telefona?","Li"],
+ ["Koji element nosi ime čoveka koji je složio periodni sistem?","Md"],
+ ["Koji element nosi ime Alberta Ajnštajna?","Es"],
+ ["Kog elementa ima najviše u kostima, kredi i mleku?","Ca"],
+ ["Šta je u „kremenu“ upaljača — pravom „flint and steel“?","Ce"],
+ ["Najgušći element — teži od bilo kog netherite bloka!","Os"],
+ ["Koji metal se topi na tvom dlanu?","Ga"],
+ ["Od čega je jezgro reaktora Iron Man-a u drugom filmu?","Pd"],
+ ["Sloj kog elementa dokazuje da je asteroid zbrisao dinosauruse?","Ir"],
+ ["Koji element definiše trajanje jedne sekunde?","Cs"],
+ ["Koji metal ima najvišu tačku topljenja — lava mu ne može ništa?","W"],
+ ["Koji element sa hlorom čini kuhinjsku so?","Na"],
+ ["Koji gas čini 78% vazduha?","N"],
+ ["Šta je u barutu iz krepera i miriše na pokvarena jaja?","S"],
+ ["Koji element ima ime po Supermenovoj planeti?","Kr"],
+ ["Smaragdi su u stvarnosti mineral beril. Koji element je dao ime berilu?","Be"],
+ ["Od kog elementa je koštano brašno (pored kalcijuma) i šibice?","P"],
+ ["Koji element je u detektorima dima i nosi ime po kontinentu?","Am"],
+ ["Koji element je nazvan po Japanu?","Nh"],
+ ["Koji metal se dodaje gvožđu da ne zarđa (pocinkovana kofa)?","Zn"],
+ ["U čemu je, pored natrijuma, kuhinjska so — žutozelen gas iz bazena?","Cl"],
+ ["Koji element nosi ime Marije i Pjera Kiri?","Cm"],
+ ["Kog elementa ima u reklamama i nazvan je „lenji“?","Ar"],
+ ["Koji element je dobio ime po Suncu?","He"]
+];
+const quiz={on:false,ans:null,streak:0,best:store.get("best",0),ok:0,total:0,lock:false};
+function newQuestion(){
+  quiz.lock=false; $("#quizFb").textContent=""; $("#quizFb").className="fb";
+  const r=Math.random(); let e, q;
+  if(r<.45){ const [txt,s]=RIDDLES[Math.floor(Math.random()*RIDDLES.length)]; e=BY_SYM[s.toLowerCase()]; q=`🧩 ${txt}`; }
+  else {
+    const pool=quiz.total<6?EL.slice(0,36):EL.slice(0,92);
+    e=pool[Math.floor(Math.random()*pool.length)];
+    const k=Math.floor(Math.random()*3);
+    q = k===0?`Pronađi: <b>${e.name}</b>`: k===1?`Koji element ima simbol <b>${e.sym}</b>?`:`Pronađi element sa <b>${e.z}</b> protona.`;
+  }
+  quiz.ans=e; $("#quizQ").innerHTML=q; renderQuizStat();
+}
+function renderQuizStat(){$("#quizStat").textContent=`✔ ${quiz.ok}/${quiz.total} · niz ${quiz.streak} · rekord ${quiz.best}`}
+function startQuiz(){
+  quiz.on=true; quiz.streak=0; quiz.ok=0; quiz.total=0;
+  $("#quiz").classList.add("on"); $("#quizBtn").classList.add("on");
+  searchQ=""; $("#search").value="";
+  mode="cat"; document.querySelectorAll("[data-mode]").forEach(x=>x.classList.toggle("on",x.dataset.mode==="cat"));
+  paint(); newQuestion(); $("#quiz").scrollIntoView({behavior:"smooth",block:"nearest"});
+}
+function endQuiz(){quiz.on=false;$("#quiz").classList.remove("on");$("#quizBtn").classList.remove("on");EL.forEach(e=>cells[e.z].classList.remove("reveal"))}
+function answer(e){
+  if(quiz.lock) return;
+  quiz.total++;
+  const b=cells[e.z];
+  if(e.z===quiz.ans.z){
+    quiz.ok++; quiz.streak++; if(quiz.streak>quiz.best){quiz.best=quiz.streak;store.set("best",quiz.best)}
+    b.classList.remove("good"); void b.offsetWidth; b.classList.add("good");
+    const gain=10+Math.min(quiz.streak,10);
+    $("#quizFb").textContent=`Tačno! ${e.name} +${gain} XP`; $("#quizFb").className="fb ok";
+    addXP(gain); checkAch(); quiz.lock=true; renderQuizStat();
+    setTimeout(newQuestion,900);
+  } else {
+    quiz.streak=0;
+    b.classList.remove("wrong"); void b.offsetWidth; b.classList.add("wrong");
+    const a=cells[quiz.ans.z]; a.classList.add("reveal");
+    $("#quizFb").textContent=`Ne — to je ${e.name}. Tačno: ${quiz.ans.name} (${quiz.ans.sym})`; $("#quizFb").className="fb bad";
+    quiz.lock=true; renderQuizStat();
+    setTimeout(()=>{a.classList.remove("reveal");newQuestion()},2200);
+  }
+}
+$("#quizBtn").onclick=()=>quiz.on?endQuiz():startQuiz();
+$("#quizEnd").onclick=endQuiz;
+$("#quizSkip").onclick=()=>{quiz.streak=0;const a=cells[quiz.ans.z];a.classList.add("reveal");quiz.lock=true;$("#quizFb").textContent=`Bilo je: ${quiz.ans.name}`;setTimeout(()=>{a.classList.remove("reveal");newQuestion()},1500)};
+
+function onCell(e){ if(quiz.on) answer(e); else openModal(e); }
+
+/* ---------- init ---------- */
+buildTable(); paint(); renderXP();
+const hash=decodeURIComponent(location.hash.slice(1)).toLowerCase();
+if(hash&&BY_SYM[hash]) openModal(BY_SYM[hash]);
+})();
+{% endraw %}
+</script>
+</body>
+</html>
