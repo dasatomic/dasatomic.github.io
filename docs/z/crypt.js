@@ -132,11 +132,16 @@
   // place while cycling through random glyphs, then settle with a glow.
   function conjure(out, sources) {
     return new Promise(function (resolve) {
-      var sp = splitChars(out), MAX = 1400;
-      var anim = sp.chars.slice(0, MAX), late = sp.chars.slice(MAX);
+      // only letters on screen fly (the whole time window is theirs); the rest fade in
+      var sp = splitChars(out), MAX = 1400, anim = [], rects = [], late = [];
+      var all = sp.chars.map(function (c) { return c.getBoundingClientRect(); });
+      sp.chars.forEach(function (c, i) {
+        var r = all[i];
+        if (anim.length < MAX && r.width && r.top < innerHeight + 40) { anim.push(c); rects.push(r); }
+        else late.push(c);
+      });
       late.forEach(function (c) { c.classList.add("late"); });
       var box = out.getBoundingClientRect();
-      var rects = anim.map(function (c) { return c.getBoundingClientRect(); });
       var cx = box.left + box.width / 2, cy = box.top + Math.min(box.height, innerHeight - box.top) / 2;
       var spread = 2200, start = performance.now(), items = [], lastEnd = 0;
 
@@ -163,7 +168,7 @@
       setTimeout(function () { out.classList.add("media-in"); }, spread * .6);
       setTimeout(function () {
         late.forEach(function (c) { c.classList.add("late-in"); c.classList.remove("late"); });
-      }, spread);
+      }, spread + 1500);
 
       function finish() {
         setTimeout(function () { sp.restore(); resolve(); }, late.length ? 2000 : 2400);

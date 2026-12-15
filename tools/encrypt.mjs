@@ -103,7 +103,7 @@ ${body}
 }
 
 function pageHtml(n, blob, titleBlob) {
-  const gib = blob.ct.match(/.{1,64}/g).join(" ");
+  const gib = blob.ct.slice(0, 1280).match(/.{1,64}/g).join(" "); // a sample: JS turns it into runes
   return shell(
     `<script type="application/json" id="payload">${jsonInScript(blob)}</script>
 <script type="application/json" id="title">${jsonInScript({ n, ...titleBlob })}</script>
