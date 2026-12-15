@@ -3,7 +3,8 @@
 // Nothing readable is in the HTML; text only appears after the right password.
 (function () {
   "use strict";
-  var KEY = "z-pass"; // sessionStorage: survives navigation in this tab only
+  // sessionStorage, per page: a reload in this tab reopens it; closing the tab forgets it
+  var KEY = "z-pass:" + location.pathname.replace(/\/+$/, "");
   // Runic block U+16A0–U+16EA (Elder/Younger Futhark, Anglo-Saxon runes)
   var GLYPHS = Array.from({ length: 0x16EB - 0x16A0 }, function (_, i) { return String.fromCharCode(0x16A0 + i); });
   var reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -220,6 +221,7 @@
     if (reduce || !gib) { cipher.hidden = true; out.hidden = false; runScripts(); return; }
     cipher.classList.add("awake"); // the inscription kindles under the moon
     await Promise.all([settleAssets(out), sleep(1700)]);
+    scrollTo(0, 0); // make sure we are at the top before measuring where the runes are
     var sources = gib.spans.map(function (s) { return s.getBoundingClientRect(); });
     gib.stop();
     out.classList.add("conjuring");
@@ -229,71 +231,24 @@
     runScripts();
   }
 
-  // ---------- list page ----------
-  function scrambleTo(target, text, dur) {
-    var chars = Array.from(text), t0 = performance.now();
-    return new Promise(function (res) {
-      requestAnimationFrame(function f(now) {
-        var p = Math.min(1, (now - t0) / dur), n = Math.floor(p * chars.length), s = chars.slice(0, n).join("");
-        for (var i = n; i < chars.length; i++) s += chars[i] === " " ? " " : glyph();
-        target.textContent = s;
-        if (p < 1) requestAnimationFrame(f); else res();
-      });
-    });
-  }
-  var listGibs = [];
-  function listGibberish() {
-    document.querySelectorAll("[data-blob] .t").forEach(function (t) {
-      var g = { t: t, s: Array.from({ length: (rnd(16, 32) | 0) }, glyph), on: true };
-      t.textContent = g.s.join(""); listGibs.push(g);
-    });
-    setInterval(function () {
-      listGibs.forEach(function (g) {
-        if (!g.on) return;
-        for (var k = 0; k < 2; k++) g.s[(Math.random() * g.s.length) | 0] = glyph();
-        g.t.textContent = g.s.join("");
-      });
-    }, 220);
-  }
-  async function unlockList(password, onOk) {
-    var opened = [];
-    for (var i = 0; i < listGibs.length; i++) {
-      var g = listGibs[i], a = g.t.parentNode;
-      try {
-        var data = await decrypt(JSON.parse(a.getAttribute("data-blob")), password);
-        opened.push([g, a, data]);
-      } catch (e) { /* entry under another password: stays gibberish */ }
-    }
-    if (!opened.length) throw new Error("no entry opened");
-    onOk();
-    opened.forEach(function (o, k) {
-      o[0].on = false;
-      setTimeout(function () {
-        o[1].classList.add("open");
-        scrambleTo(o[0].t, o[2].t, reduce ? 0 : 1800);
-        o[1].querySelector(".d").textContent = o[2].d || "";
-      }, reduce ? 0 : k * 260);
-    });
-  }
-
   // ---------- wiring ----------
   async function attempt(password, quiet) {
     var form = document.getElementById("unlock"), msg = document.getElementById("msg");
     var btn = form.querySelector("button");
-    var isPage = !!document.getElementById("payload");
     btn.disabled = true;
     msg.textContent = "";
     function onOk() {
       sessionStorage.setItem(KEY, password);
       form.hidden = true;
       msg.textContent = "";
+      scrollTo({ top: 0, behavior: reduce ? "auto" : "smooth" });
     }
     try {
-      await (isPage ? unlockPage : unlockList)(password, onOk);
+      await unlockPage(password, onOk);
       document.getElementById("lock").hidden = false;
     } catch (e) {
-      // a saved password that belongs to another message: just ask for this one
-      if (!quiet) {
+      if (quiet) sessionStorage.removeItem(KEY);
+      else {
         msg.textContent = "Pogrešna lozinka.";
         var box = document.querySelector(".gib");
         if (box) { box.classList.remove("deny"); void box.offsetWidth; box.classList.add("deny"); }
@@ -306,12 +261,9 @@
   document.addEventListener("DOMContentLoaded", function () {
     sky();
     var box = document.querySelector("#cipher .gib");
-    if (box) {
-      var len = box.textContent.replace(/\s/g, "").length;
-      gib = gibberish(box, Math.max(120, Math.min(420, (len / 3) | 0)));
-    } else {
-      listGibberish();
-    }
+    if (!box) return; // the list page: plain links, nothing to decrypt
+    var len = box.textContent.replace(/\s/g, "").length;
+    gib = gibberish(box, Math.max(120, Math.min(420, (len / 3) | 0)));
     var form = document.getElementById("unlock");
     var input = form.querySelector("input");
     input.placeholder = "izgovori lozinku";

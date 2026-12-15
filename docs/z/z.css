@@ -2,7 +2,7 @@
 [hidden]{display:none!important}
 :root{--ink:#e4e8ee;--muted:#8b939e;--gold:#cdd9ea;--violet:#b9d2ff;--glyph:#7d8796;--deny:#b0685e;--moon:185,210,255}
 *{box-sizing:border-box}
-html{background:#0a0c0f}
+html{background:#0a0c0f;overflow-anchor:none}
 /* dark stone: fractal noise over a faint moonlit haze */
 body{margin:0;min-height:100vh;color:var(--ink);font:20px/1.65 "Cormorant Garamond",Georgia,serif;
   background:
@@ -90,12 +90,11 @@ button:disabled{opacity:.6;cursor:wait}
 #plain.conjuring.media-in :is(img,video,canvas,svg,iframe){opacity:1;filter:none}
 
 /* list */
-.wrap>ul{list-style:none;padding:0;margin:36px 0}
+.list-title{text-align:center;margin:36px 0 10px}
+.wrap>ul{list-style:none;padding:0;margin:30px 0}
 .wrap>ul>li{border-bottom:1px solid rgba(var(--moon),.12)}
 .wrap>ul>li>a{display:flex;justify-content:space-between;align-items:baseline;gap:16px;padding:16px 4px;text-decoration:none;
-  color:var(--glyph);font:19px "Noto Sans Runic",serif;letter-spacing:.16em;overflow-wrap:anywhere}
-.wrap>ul>li>a .t{opacity:.8}
-.wrap>ul>li>a.open{color:var(--ink);font:600 22px "Cormorant Garamond","Noto Sans Runic",serif;letter-spacing:.02em}
-.wrap>ul>li>a.open .t{opacity:1;text-shadow:0 0 14px rgba(var(--moon),.35);transition:color .4s}
-.wrap>ul>li>a.open:hover .t{color:#fff;text-shadow:0 0 14px rgba(var(--moon),.8)}
+  color:var(--ink);font:600 22px/1.35 "Cormorant Garamond",serif;letter-spacing:.02em}
+.wrap>ul>li>a .t{transition:color .4s,text-shadow .4s}
+.wrap>ul>li>a:hover .t{color:#fff;text-shadow:0 0 14px rgba(var(--moon),.8)}
 .wrap>ul>li>a .d{font:13px Cinzel,serif;letter-spacing:.18em;color:var(--muted);white-space:nowrap}

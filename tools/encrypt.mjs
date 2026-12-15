@@ -2,8 +2,14 @@
 // Encrypts a text into a password-protected page under docs/z/ and rebuilds
 // the hidden list docs/z/index.html. Plaintext and password never touch the repo.
 //
-//   node tools/encrypt.mjs add <file> [--title "Naslov"] [--date 2026-12-16] [--html]
+//   node tools/encrypt.mjs add <file> [--title "Naslov"] [--date 2026-12-16] [--html] [--unlisted]
 //   node tools/encrypt.mjs index          # rebuild the list only
+//
+// The list (docs/z/index.html) is public: it shows each page's title and date
+// as links. Each page's content is encrypted, every page with its own password.
+// --unlisted keeps a page off the list (reachable only by its link). Title, date
+// and listing live in the page's plain <script id="meta"> JSON: edit it there
+// and run `index` to change them.
 //
 // <file>: the text to encrypt (use - for stdin). Without --title, its first line
 // is the title and the rest is the body. A .html file (or --html) is rich content:
@@ -74,7 +80,7 @@ function inlineAssets(html, baseDir) {
 const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 const jsonInScript = (o) => JSON.stringify(o).replace(/</g, "\\u003c");
 
-function shell(head, body) {
+function shell(head, body, form = true) {
   return `---
 layout: null
 sitemap: false
@@ -93,20 +99,20 @@ ${head}<script src="/z/crypt.js" defer></script>
 <body>
 <div class="wrap">
 ${body}
-<form id="unlock" autocomplete="off"><input type="password" placeholder="Lozinka" aria-label="Lozinka" autofocus><button>Otključaj</button></form>
+${form ? `<form id="unlock" autocomplete="off"><input type="password" placeholder="Lozinka" aria-label="Lozinka" autofocus><button>Otključaj</button></form>
 <div id="msg" role="status"></div>
 <button id="lock" hidden>Zaključaj</button>
-</div>
+` : ""}</div>
 </body>
 </html>
 `;
 }
 
-function pageHtml(n, blob, titleBlob) {
+function pageHtml(meta, blob) {
   const gib = blob.ct.slice(0, 1280).match(/.{1,64}/g).join(" "); // a sample: JS turns it into runes
   return shell(
     `<script type="application/json" id="payload">${jsonInScript(blob)}</script>
-<script type="application/json" id="title">${jsonInScript({ n, ...titleBlob })}</script>
+<script type="application/json" id="meta">${jsonInScript(meta)}</script>
 `,
     `<a class="home" href="/z/">← zapisi</a>
 <div id="cipher"><div class="gib">${esc(gib)}</div></div>
@@ -115,17 +121,19 @@ function pageHtml(n, blob, titleBlob) {
 
 function readEntries() {
   return readdirSync(DIR).filter((f) => /^[0-9a-f]{12}\.html$/.test(f)).map((f) => {
-    const m = readFileSync(path.join(DIR, f), "utf8").match(/<script type="application\/json" id="title">(.*?)<\/script>/);
-    const { n, ...blob } = JSON.parse(m[1]);
-    return { file: f, n, blob };
-  }).sort((a, b) => b.n - a.n);
+    const m = readFileSync(path.join(DIR, f), "utf8").match(/<script type="application\/json" id="meta">(.*?)<\/script>/);
+    if (!m) { console.error(`skipping ${f}: no meta`); return null; }
+    return { file: f, ...JSON.parse(m[1]) };
+  }).filter(Boolean).sort((a, b) => b.n - a.n);
 }
 
 function writeIndex() {
-  const items = readEntries().map(({ file, blob }) =>
-    `<li><a href="/z/${file.replace(/\.html$/, "")}" data-blob="${esc(JSON.stringify(blob))}"><span class="t">${esc(blob.ct.slice(0, 40))}</span><span class="d"></span></a></li>`
+  const items = readEntries().filter((e) => e.listed !== false).map(({ file, title, date }) =>
+    `<li><a href="/z/${file.replace(/\.html$/, "")}"><span class="t">${esc(title)}</span><span class="d">${esc(date || "")}</span></a></li>`
   ).join("\n");
-  writeFileSync(path.join(DIR, "index.html"), shell("", `<a class="home" href="/">dasatomic</a>\n<ul>\n${items}\n</ul>`));
+  writeFileSync(path.join(DIR, "index.html"),
+    shell("", `<a class="home" href="/">dasatomic</a>\n<h1 class="list-title">Zapisi</h1>\n<ul>\n${items}\n</ul>`, false)
+      .replace("<title>🔒 — dasatomic</title>", "<title>Zapisi — dasatomic</title>"));
 }
 
 async function main() {
@@ -133,7 +141,7 @@ async function main() {
   mkdirSync(DIR, { recursive: true });
   if (cmd === "index") { writeIndex(); return; }
   if (cmd !== "add" || !rest.length) {
-    console.error("usage: node tools/encrypt.mjs add <file|-> [--title T] [--date YYYY-MM-DD] [--html]\n       node tools/encrypt.mjs index");
+    console.error("usage: node tools/encrypt.mjs add <file|-> [--title T] [--date YYYY-MM-DD] [--html] [--unlisted]\n       node tools/encrypt.mjs index");
     process.exit(2);
   }
   const opt = (k) => { const i = rest.indexOf(k); return i >= 0 ? rest[i + 1] : undefined; };
@@ -149,8 +157,8 @@ async function main() {
   const n = readEntries().reduce((m, e) => Math.max(m, e.n), 0) + 1;
   const id = randomBytes(6).toString("hex");
   const blob = await encrypt({ t: title, d: date, b: text, f: html ? "html" : "text" }, password);
-  const titleBlob = await encrypt({ t: title, d: date }, password);
-  writeFileSync(path.join(DIR, `${id}.html`), pageHtml(n, blob, titleBlob));
+  const meta = { n, title, date, listed: !rest.includes("--unlisted") };
+  writeFileSync(path.join(DIR, `${id}.html`), pageHtml(meta, blob));
   writeIndex();
   console.log(`docs/z/${id}.html  ->  https://dasatomic.com/z/${id}`);
 }

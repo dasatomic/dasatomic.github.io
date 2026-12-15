@@ -1,11 +1,11 @@
 # Encrypted messages (`docs/z/`)
 
-Password-protected pages, not linked from the blog. Hidden list: https://dasatomic.com/z/
+Password-protected pages, not linked from the blog. List: https://dasatomic.com/z/
 
-Each page holds only AES-256-GCM ciphertext (key from the password via PBKDF2-SHA256,
-600k iterations). Title, date, text and images are all inside the ciphertext; the
-page source and the screen show gibberish until the right password is entered.
-Each message can have its own password; the list opens only the entries that match.
+The list is plain: it shows each message's title and date as links. Each message
+page holds only AES-256-GCM ciphertext (key from the password via PBKDF2-SHA256,
+600k iterations): its text and images show as runes until the right password is
+entered. Every message has its own password.
 
 ## New message
 
@@ -17,6 +17,11 @@ Write the text **outside the repo** (so the plaintext is never committed):
     # rich: HTML with formatting, <style>, <script>; relative images/audio/video
     # are embedded into the encrypted data
     node tools/encrypt.mjs add ~/poruka/index.html --title "Naslov"
+
+The title (`--title`, or the first line of a .txt) and date are public: they are
+shown on the list. Add `--unlisted` to keep a message off the list, reachable only
+by its link. To change a title, date or listing later, edit the `<script id="meta">`
+JSON at the top of `docs/z/<id>.html` and run `node tools/encrypt.mjs index`.
 
 The password is asked at a hidden prompt (or `ENC_PASSWORD=... node ...`).
 The command prints the link to send. Send the password separately.
