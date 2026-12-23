@@ -1,5 +1,5 @@
-// Pawn u čistom JavaScript-u: čitanje težina (.safetensors / .pawnq) i jedan prolaz kroz mrežu.
-// Isti proračun kao pawn/model_torch.py, u float32. Radi u Web Worker-u i u Node-u.
+// Pawn in plain JavaScript: reads the weights (.safetensors / .pawnq) and runs one forward pass.
+// Same computation as pawn/model_torch.py, in float32. Runs in a Web Worker and in Node.
 
 const EPS = 1e-5;
 
@@ -104,7 +104,7 @@ function layernorm(x, d, w, b) {
   }
   return x;
 }
-function erf(x) { // Numerical Recipes erfc, greška < 1.2e-7
+function erf(x) { // Numerical Recipes erfc, error < 1.2e-7
   const z = Math.abs(x), t = 1 / (1 + 0.5 * z);
   const c = t * Math.exp(-z * z - 1.26551223 + t * (1.00002368 + t * (0.37409196 + t * (0.09678418 +
     t * (-0.18628806 + t * (0.27886807 + t * (-1.13520398 + t * (1.48851587 + t * (-0.82215223 + t * 0.17087277)))))))));
@@ -124,10 +124,12 @@ export class Pawn {
     this.T = magic === "PAWNQ1" ? readPawnq(buf) : readSafetensors(buf);
   }
 
-  /** board: 64 figure (0..12), castle 0..15, ep 0..8 -> { policy: Float32Array(4096), value } */
+  /** board: 64 pieces (0..12), castle 0..15, ep 0..8 -> { policy: Float32Array(4096), value, looks }
+   *  looks: layers x heads x 64, how much attention each square receives, averaged over all squares. */
   forward(board, castle, ep) {
     const { T, cfg } = this, d = cfg.dim, h = cfg.heads, dh = d / h;
     let x = new Float32Array(64 * d);
+    const looks = new Float32Array(cfg.layers * h * 64);
     const P = T["piece.weight"], S = T.square, C = T["castle.weight"], E = T["ep.weight"];
     for (let s = 0; s < 64; s++) for (let k = 0; k < d; k++)
       x[s * d + k] = P[board[s] * d + k] + S[s * d + k] + C[castle * d + k] + E[ep * d + k];
@@ -160,6 +162,7 @@ export class Pawn {
         for (let j = 0; j < 64; j++) z += row[j] = Math.exp(row[j] - mx);
         for (let j = 0; j < 64; j++) {
           const p = row[j] / z, vj = j * d + hh * dh;
+          looks[(l * h + hh) * 64 + j] += p / 64;
           for (let c = 0; c < dh; c++) a[qi + c] += p * v[vj + c];
         }
       }
@@ -185,7 +188,7 @@ export class Pawn {
     for (let i = 0; i < 4096; i++) policy[i] /= Math.sqrt(pd);
     const v1 = gelu(linear(x, 64, T["v1.weight"], T["v1.bias"], d, cfg.value_dim));
     const v2 = gelu(linear(v1, 1, T["v2.weight"], T["v2.bias"], 64 * cfg.value_dim, 64));
-    return { policy, value: linear(v2, 1, T["v3.weight"], T["v3.bias"], 64, 1)[0] };
+    return { policy, value: linear(v2, 1, T["v3.weight"], T["v3.bias"], 64, 1)[0], looks };
   }
 
   gab(y, W) {
@@ -224,15 +227,17 @@ export function encodeFen(fen) {
 }
 const sq = (s) => s.charCodeAt(0) - 97 + 8 * (s.charCodeAt(1) - 49);
 
-/** legal: UCI potezi. Vraća poteze sortirane po verovatnoći i procenu dobitka za stranu na potezu. */
+/** legal: UCI moves. Returns them sorted by probability, plus the win estimate for the side to move.
+ *  looks is returned in real board squares (a1 = 0), whichever side is to move. */
 export function think(model, fen, legal) {
   const e = encodeFen(fen), x = e.flip ? 56 : 0;
-  const { policy, value } = model.forward(e.board, e.castle, e.ep);
+  const { policy, value, looks } = model.forward(e.board, e.castle, e.ep);
   const mv = legal.filter((u) => u.length < 5 || u[4] === "q")
     .map((uci) => ({ uci, s: policy[(sq(uci) ^ x) * 64 + (sq(uci.slice(2)) ^ x)] }))
     .sort((a, b) => b.s - a.s);
   let z = 0;
   for (const m of mv) z += m.p = Math.exp(m.s - mv[0].s);
   for (const m of mv) m.p /= z;
-  return { moves: mv, win: sigmoid(value), policy, value };
+  const real = e.flip ? looks.map((_, i) => looks[i ^ 56]) : looks;
+  return { moves: mv, win: sigmoid(value), policy, value, looks: real };
 }
