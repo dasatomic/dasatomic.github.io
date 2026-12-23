@@ -1,0 +1,93 @@
+---
+layout: null
+title:  "Šah bez razmišljanja: 27 malih neuronskih mreža protiv tebe"
+date:   2026-12-23 12:00:00 +0100
+categories: AI
+excerpt: "Istrenirao sam 27 šahovskih transformera, od 1.632 do 908.384 parametra. Nijedan ne računa unapred: pogledaju tablu jednom i odigraju. Svi rade u pregledaču, pa možeš odmah da igraš protiv njih."
+---
+<!doctype html>
+<html lang="sr-Latn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Šah bez razmišljanja: 27 malih neuronskih mreža — dasatomic</title>
+<meta name="description" content="Igraj šah u pregledaču protiv 27 malih transformera, od 1.632 do 908.384 parametra, bez ikakvog pretraživanja poteza.">
+{% include goatcounter.html %}
+<link rel="stylesheet" href="/assets/sah/sah.css">
+</head>
+<body>
+<div class="masthead"><div class="wrap">
+  <a class="brand" href="/">dasatomic</a>
+  <nav class="mast-nav">
+    <a href="#igra">Igra</a><a href="#snaga">Snaga</a><a href="#modeli">Modeli</a><a href="#metod">Metod</a>
+    <button class="tbtn" id="themeBtn" type="button">Tamna tema</button>
+  </nav>
+</div></div>
+<div class="wrap">
+<header class="post">
+  <h1>Šah bez razmišljanja</h1>
+  <p class="dek">Istrenirao sam 27 malih neuronskih mreža da igraju šah. Nijedna ne računa unapred: pogleda tablu jednom i odigra potez. Najmanja ima 1.632 parametra, najveća 908.384. Izaberi protivnika i igraj.</p>
+  <p class="byline"><span>23. decembar 2026.</span><span>·</span><span>Sve se računa na tvom uređaju</span></p>
+</header>
+
+<section id="igra" class="game">
+  <div class="boardcol">
+    <div id="board" role="group" aria-label="Šahovska tabla"></div>
+    <div id="promo" hidden role="group" aria-label="Izaberi figuru za promociju"></div>
+  </div>
+  <div class="panel">
+    <label class="pick"><span>Beli</span><select id="selW"></select></label>
+    <label class="pick"><span>Crni</span><select id="selB"></select></label>
+    <div class="btns">
+      <button class="tbtn main" id="newBtn" type="button">Nova partija</button>
+      <button class="tbtn" id="swapBtn" type="button">Zameni strane</button>
+      <button class="tbtn" id="undoBtn" type="button">Vrati potez</button>
+      <button class="tbtn" id="pauseBtn" type="button" hidden>Pauza</button>
+    </div>
+    <p id="status" class="status" role="status">Učitavam…</p>
+    <div class="sub">Procena modela: šansa belog <b id="wpText">—</b></div>
+    <div class="wp"><i id="wp"></i></div>
+    <div class="sub" id="candHead">Šta je model razmatrao</div>
+    <ol id="cand"></ol>
+    <div id="moves" tabindex="0" aria-label="Potezi"></div>
+  </div>
+</section>
+<p class="small">Možeš i da pustiš dva modela da igraju jedan protiv drugog: izaberi model i za belog i za crnog. Modeli uvek igraju potez koji im je najverovatniji, pa ista dva modela uvek odigraju istu partiju.</p>
+
+<div class="col">
+<h2 id="snaga">Koliko parametara treba za koji rejting</h2>
+<p>Cilj je bio da vidim koliko mala mreža može da bude, a da i dalje igra pristojno, i to samo jednim prolazom kroz mrežu, bez pretraživanja. Za glavnu lestvicu sam trenirao 14 veličina, a kao polaznu tačku uzeo veliki model od 908 hiljada parametara.</p>
+</div>
+<figure>
+  <p class="fig-t">Snaga raste sa veličinom, od oko 950 do oko 2100</p>
+  <p class="fig-s">Elo na skali Stockfish-a, po broju parametara (logaritamska osa). Klikni na tačku da igraš protiv tog modela.</p>
+  <div id="chart"></div>
+  <figcaption><span class="key full"></span>glavna lestvica i veliki model &nbsp; <span class="key hollow"></span>kratke probe na 10 miliona pozicija. Prikazani su samo modeli kojima je meren Elo; ostali su u tabeli.</figcaption>
+</figure>
+<div class="col">
+<p>Ispod desetak hiljada parametara veličina skoro da ne pomaže: pet najmanjih modela glavne lestvice je u rasponu od 949 do 986. Onda dolazi nagli rast, sa 1086 na 1316 između 15 i 25 hiljada parametara. Dalje snaga uglavnom raste sa veličinom, ali poređenje nije sasvim čisto: veći modeli su trenirani na više pozicija, a od 155 hiljada parametara naviše imaju i dodatak koji pažnju prilagođava geometriji table.</p>
+</div>
+
+<h2 id="modeli">Svi modeli</h2>
+<div class="tblwrap"><table id="tbl"><thead><tr><th>Model</th><th class="n">Parametri</th><th class="n">Elo</th><th class="n">Zagonetke</th><th class="n">Trening</th><th class="n">Fajl</th><th></th></tr></thead><tbody></tbody></table></div>
+<p class="small">Parametri: samo oni koji učestvuju u izboru poteza, bez dela koji procenjuje poziciju. Zagonetke: udeo rešenih od 10.000 Lichess zagonetki iz DeepMind-ovog skupa. Trening: broj pozicija u milionima. „—“ znači da Elo nije meren.</p>
+
+<div class="col">
+<h2 id="metod">Kako je napravljeno</h2>
+<p>Arhitektura i recept potiču iz projekta <a href="https://github.com/d3xvn/pawn">Pawn</a> Devena Joshija (MIT licenca). Prebacio sam ga na PyTorch i ponovio trening na kućnoj AMD grafičkoj kartici. Veliki model je posle 180 miliona pozicija i oko sedam sati rešio 74,8% zagonetki, praktično isto kao original. Zatim sam istim postupkom trenirao manje verzije.</p>
+<p>Svako polje na tabli je jedan token, a tabla se uvek gleda iz ugla igrača koji je na potezu. Izlaz je ocena za svaki par „sa polja, na polje“; nelegalni potezi se odbace i igra se najbolje ocenjen. Pozicije za učenje su iz otvorene <a href="https://database.lichess.org/#evals">Lichess baze</a> Stockfish procena.</p>
+<p>Dva modela su sabijene verzije velikog: jedan sa 8-bitnim težinama (985 KB) i jedan sa pretežno 4-bitnim (612 KB), dodatno treniran da podnese zaokruživanje. Rešavaju 74,6% i 73,0% zagonetki.</p>
+<p>Na ovoj stranici modeli rade u običnom JavaScript-u. Na 151 probnoj poziciji svih 27 modela bira isti potez kao PyTorch verzija.</p>
+<h3>Ograničenja</h3>
+<ul>
+<li><strong>Elo nije ljudski rejting.</strong> Meren je u partijama protiv Stockfish-a 19 ograničene snage, sa 0,1 s po potezu, i verovatno je precenjen. Stockfish ne ide ispod 1320, pa su slabiji modeli ocenjeni posredno, kroz partije sa jačim modelima.</li>
+<li><strong>Modeli ne pamte partiju.</strong> Vide samo trenutnu poziciju, pa umeju da ponavljaju poteze i u dobijenoj poziciji.</li>
+<li><strong>Pešaka uvek pretvaraju u damu.</strong> Ti možeš da biraš figuru.</li>
+</ul>
+<p class="small">Pravila šaha: <a href="https://github.com/jhlywa/chess.js">chess.js</a> (<a href="/assets/sah/chess.js.LICENSE">licenca</a>). Težine modela: <a href="/assets/sah/modeli/LICENSE">MIT licenca izvornog projekta</a>.</p>
+</div>
+</div>
+<div id="tip" hidden></div>
+<script type="module" src="/assets/sah/app.js"></script>
+</body>
+</html>
