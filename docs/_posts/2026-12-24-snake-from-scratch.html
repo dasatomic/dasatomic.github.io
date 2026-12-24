@@ -1,0 +1,99 @@
+---
+layout: null
+title:  "Teaching a neural network to play a perfect game of Snake"
+date:   2026-12-24 22:00:00 +0100
+categories: AI
+excerpt: "A small neural network that started from nothing now fills the whole 20×20 board in 99% of its games. Nine versions of it, from the first five minutes to the best one, play live in your browser."
+---
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Teaching a neural network to play a perfect game of Snake — dasatomic</title>
+<meta name="description" content="Watch small neural networks that learned Snake from scratch play live in your browser. The best one fills the 20×20 board in 99% of its games.">
+<link rel="canonical" href="https://dasatomic.com/ai/2026/12/24/snake-from-scratch.html">
+{% include goatcounter.html %}
+<link rel="stylesheet" href="/assets/sah/sah.css?v=2">
+<link rel="stylesheet" href="/assets/snake/snake.css?v=1">
+</head>
+<body>
+<div class="masthead"><div class="wrap">
+  <a class="brand" href="/">dasatomic</a>
+  <nav class="mast-nav">
+    <a href="#play">Play</a><a href="#progress">Progress</a><a href="#models">All models</a><a href="#method">How it learned</a><a href="#limits">Limits</a>
+    <button class="tbtn" id="themeBtn" type="button">Dark theme</button>
+  </nav>
+</div></div>
+<div class="wrap">
+<header class="post">
+  <h1>A perfect game of Snake, learned from scratch</h1>
+  <p class="dek">This neural network started out knowing nothing about Snake. It now fills all 400 cells of the board in 99% of its games. Press Play to watch it: apples land in random places, so you get a new game every time.</p>
+  <p class="byline"><span>December 24, 2026</span><span>·</span><span>Everything runs on your device</span></p>
+</header>
+
+<section id="play" class="game">
+  <div class="boardcol"><canvas id="board" role="img" aria-label="Snake board, played by the neural network"></canvas></div>
+  <div class="panel">
+    <label class="pick"><span>Model</span><select id="model"></select></label>
+    <label class="pick"><span>Speed</span><select id="speed"><option value="200">Slow, 5 moves a second</option><option value="50" selected>Normal, 20 moves a second</option><option value="0">As fast as your device can</option></select></label>
+    <div class="btns">
+      <button class="tbtn main" id="playBtn" type="button">Play</button>
+      <button class="tbtn" id="newBtn" type="button">New game</button>
+    </div>
+    <p id="status" class="status" role="status">Loading the model…</p>
+    <div class="sub">Cells filled</div><div class="big" id="len">4 of 400</div>
+    <div class="meter"><i id="fill"></i></div>
+    <div class="sub">What the network wants to do next</div>
+    <div class="mv"><span>Left</span><i id="pl"></i><span id="plt">—</span><span>Straight</span><i id="ps"></i><span id="pst">—</span><span>Right</span><i id="pr"></i><span id="prt">—</span></div>
+    <div class="row"><div><div class="sub">Moves</div><div class="big" id="count">0</div></div><div><div class="sub">Thinking time per move</div><div class="big" id="ms">—</div></div></div>
+    <p class="small" id="rec"></p><p class="small" id="tally"></p>
+  </div>
+</section>
+<p class="small">A perfect 20×20 game takes about 11,000 moves: around nine minutes at normal speed, less at full speed on a fast computer. The 8×8 games are over in seconds.</p>
+
+<div class="col">
+<h2 id="progress">From circling to 99%</h2>
+<p>Snake looks simple, but filling the whole board is hard. The snake has to leave itself a way out long in advance, and the board gets tighter with every apple. One careless turn can ruin a game that would only end hundreds of moves later.</p>
+<p>I started on December 13 with a small network that averaged a length of about 110 out of 400. The first perfect game came within two days. A later design, a fully connected network, got stuck at 96.3%. So I switched to a transformer that looks at every cell of the board separately, started again from zero, and reached 99.0% after 29 hours.</p>
+</div>
+<figure>
+  <p class="fig-t">Learning on small boards first is much faster, but it hasn't gone as far</p>
+  <p class="fig-s">Share of 20×20 games that fill the whole board, by hours of training. 256 games per test.</p>
+  <div id="chart"></div>
+  <figcaption><span class="key a"></span>full board from the start &nbsp; <span class="key g"></span>growing board. With 256 games, a result can be off by a few points. In the larger tests of 2,048 games, the last point of each line is really 99.0% and 91.8%.</figcaption>
+</figure>
+<div class="col">
+<p>The second line is a shortcut I tried this week. Games on a small board are short, but they have the same difficult ending. So this network learned on 8×8 first, and then moved to 12×12, 16×16 and 20×20. It passed 87% in 8 hours, where the other one needed 19. Then it stopped improving at about 90%.</p>
+</div>
+
+<h2 id="models">All models</h2>
+<div class="tblwrap"><table id="tbl"><thead><tr><th>Model</th><th class="n">Board</th><th class="n">Perfect games</th><th class="n">Test games</th><th class="n">Training</th><th></th></tr></thead><tbody></tbody></table></div>
+<p class="small">All nine have the same size, about 0.6 million parameters, and each file is 1.1 MB. Each one plays on the board it was tested on. Training time counts from zero, including the time spent on tests.</p>
+
+<div class="col">
+<h2 id="method">How it learned</h2>
+<p><strong>Only from playing.</strong> The networks learned by reinforcement learning (PPO) on a single graphics card at home, an AMD RX 9060 XT. The reward comes from the game itself: apples, losing and, in the growing-board version, a full board. Nobody showed the network a good game or gave it a strategy.</p>
+<p><strong>It sees the whole board.</strong> Every cell is one token: whether the snake is there, when that cell will be free again, where the apple is. The network then picks left, straight or right.</p>
+<p><strong>It doesn't look ahead.</strong> There is no search and no safety rule in play. For every move, the network looks at the board once and takes the move it likes best.</p>
+<p><strong>Mistakes get extra practice.</strong> After a loss, training often went back to a position from some apples before it, and continued from there.</p>
+<p>The best model also had one helper during training: it had to predict which cells the snake could still reach. That is only a training exercise and isn't used in play. The idea came from <a href="https://github.com/elichen/perfect_snake">elichen's perfect_snake</a>, which also influenced the design of the network.</p>
+<h3>What went wrong along the way</h3>
+<ul>
+<li><strong>Circling forever.</strong> When losing costs too much before the snake has learned to eat, it learns that the safest life is going round in circles.</li>
+<li><strong>Monte Carlo search.</strong> I also trained a network with the method behind AlphaZero. After 6 hours it averaged a length of 104, and it was still at that level after 11. You can play it in the list above.</li>
+<li><strong>More training didn’t help.</strong> I trained the 99.0% model further several times, but no later version has clearly beaten it.</li>
+</ul>
+<h2 id="limits">Limits</h2>
+<ul>
+<li><strong>It isn't perfect.</strong> The best model lost 21 of 2,048 test games. In most of those it circled near the end, with only a few cells left. A game also counts as lost when the snake makes as many moves as the board has cells without eating.</li>
+<li><strong>The mistake comes early.</strong> I replayed ten games that ended two apples short of a full board. Going back 13 apples was rarely enough to save them.</li>
+<li><strong>The best model only knows 20×20.</strong> On a 16×16 board it didn't win a single one of 1,024 games.</li>
+</ul>
+<p>On this page the networks run in WebAssembly. On 1,836 test positions they picked the same move as the original PyTorch versions every time.</p>
+</div>
+</div>
+<div id="tip" hidden></div>
+<script type="module" src="/assets/snake/app.js?v=1"></script>
+</body>
+</html>
