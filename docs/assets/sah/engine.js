@@ -1,4 +1,5 @@
 // Pawn in plain JavaScript: reads the weights (.safetensors / .pawnq) and runs one forward pass.
+// A pass can be traced: tokens, attention and the move the network leans towards after every layer.
 // Same computation as pawn/model_torch.py, in float32. Runs in a Web Worker and in Node.
 
 const EPS = 1e-5;
@@ -31,34 +32,48 @@ function readSafetensors(buf) {
   return T;
 }
 
-const FP4 = [0, 0.5, 1, 1.5, 2, 3, 4, 6];
-function readPawnq(buf) {
-  const hl = new DataView(buf).getUint32(6, true);
-  const head = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 10, hl)));
+/* PAWNQ2, the compact play file: a JSON header with config and format, then the tensors in a fixed order,
+   without the value head. "intBm-gN" = B-bit integers packed high bit first, one 16-bit scale per N weights. */
+function playTensors(c) {
+  const d = c.dim, hid = Math.trunc(c.mlp_mult * d), dh = d / c.heads, G = c.gab_hidden, nt = c.gab_templates;
+  const t = [["square", 64, d]];
+  if (c.loops > 1) t.push(["film", c.loops * c.layers * 4, d]);
+  t.push(["piece.weight", 13, d], ["castle.weight", 16, d], ["ep.weight", 9, d], ["templates.weight", 225, nt]);
+  for (let l = 0; l < c.layers; l++) t.push(...[
+    ["n1.weight", d], ["qkv.weight", 3 * d, d], ["qn.weight", dh], ["kn.weight", dh], ["proj.weight", d, d],
+    ["gab.compress.weight", G, 64 * c.gab_pool], ["gab.compress.bias", G], ["gab.norm1.weight", G], ["gab.norm1.bias", G],
+    ["gab.mix.weight", c.heads * nt, G], ["gab.mix.bias", c.heads * nt], ["gab.norm2.weight", nt], ["gab.norm2.bias", nt],
+    ["n2.weight", d], ["up.weight", 2 * hid, d], ["down.weight", d, hid]].map(([n, ...s]) => [`blocks.${l}.${n}`, ...s]));
+  t.push(["norm.weight", d]);
+  for (const n of ["pq", "pk"]) t.push([n + ".weight", c.policy_dim, d], [n + ".bias", c.policy_dim]);
+  return t;
+}
+function readPlay(buf) {
+  const hl = new DataView(buf).getUint16(6, true), head = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 8, hl)));
+  if (!head.config.gab_rel) throw new Error("unsupported play file");
   const T = {};
-  let pos = 10 + hl;
-  for (const t of head.tensors) {
-    const total = t.shape.reduce((a, b) => a * b, 1);
-    if (t.fmt === "fp16") T[t.name] = halves(buf, pos, total);
-    else {
-      const [rows, cols] = t.shape, out = new Float32Array(total);
-      const scale = halves(buf, pos + t.sizes[0], t.sizes[1] / 2);
-      if (t.fmt === "int8") {
-        const c = new Int8Array(buf, pos, total);
-        for (let r = 0; r < rows; r++) for (let j = 0; j < cols; j++) out[r * cols + j] = c[r * cols + j] * scale[r];
-      } else {
-        const [kind, gs] = t.fmt.split("-g"), g = +gs, groups = Math.ceil(cols / g);
-        const c = new Uint8Array(buf, pos, t.sizes[0]);
-        for (let r = 0; r < rows; r++) for (let j = 0; j < cols; j++) {
-          const i = r * groups * g + j, code = (c[i >> 1] >> (i & 1 ? 4 : 0)) & 15;
-          const v = kind === "int4" ? code - 8 : FP4[code & 7] * (code & 8 ? -1 : 1);
-          out[r * cols + j] = v * scale[r * groups + ((j / g) | 0)];
-        }
-      }
-      T[t.name] = out;
+  let pos = 8 + hl;
+  const f16 = (n) => { const o = halves(buf, pos, n); pos += 2 * n; return o; };
+  for (const [name, rows, cols] of playTensors(head.config)) {
+    if (!cols) { T[name] = f16(rows); continue; }
+    const out = (T[name] = new Float32Array(rows * cols));
+    if (name === "film") {
+      const c = new Int8Array(buf, pos, rows * cols); pos += rows * cols;
+      const scale = f16(rows);
+      for (let i = 0; i < out.length; i++) out[i] = c[i] * scale[(i / cols) | 0];
+      continue;
     }
-    pos += t.sizes.reduce((a, b) => a + b, 0);
+    const mixed = head.format.startsWith("mixed:") ? head.format.slice(6).split("/") : [head.format, head.format];
+    const [, bits, g] = /^int(\d)m-g(\d+)$/.exec(mixed[name.startsWith("blocks") ? 0 : 1]).map(Number);
+    const groups = Math.ceil(cols / g), n = rows * groups * g, len = Math.ceil((n * bits) / 8), top = 2 ** (bits - 1) - 1;
+    const c = new Uint8Array(buf, pos, len); pos += len;
+    const scale = f16(rows * groups);
+    for (let r = 0; r < rows; r++) for (let j = 0; j < cols; j++) {
+      const at = (r * groups * g + j) * bits, two = (c[at >> 3] << 8) | (c[(at >> 3) + 1] ?? 0);
+      out[r * cols + j] = (((two >> (16 - bits - (at & 7))) & (2 ** bits - 1)) - top) * scale[r * groups + ((j / g) | 0)];
+    }
   }
+  if (pos !== buf.byteLength) throw new Error("trailing or missing bytes in the model file");
   return T;
 }
 
@@ -121,22 +136,32 @@ export class Pawn {
   constructor(buf, cfg) {
     this.cfg = cfg;
     const magic = new TextDecoder().decode(new Uint8Array(buf, 0, 6));
-    this.T = magic === "PAWNQ1" ? readPawnq(buf) : readSafetensors(buf);
+    this.T = magic === "PAWNQ2" ? readPlay(buf) : readSafetensors(buf);
   }
 
-  /** board: 64 pieces (0..12), castle 0..15, ep 0..8 -> { policy: Float32Array(4096), value, looks }
-   *  looks: layers x heads x 64, how much attention each square receives, averaged over all squares. */
-  forward(board, castle, ep) {
-    const { T, cfg } = this, d = cfg.dim, h = cfg.heads, dh = d / h;
+  /** board: 64 pieces (0..12), castle 0..15, ep 0..8 -> { policy: Float32Array(4096), value or null }
+   *  trace: optional object, filled with tokens (64 x dim), attn (per pass: 64 x 64, from x to, mean over
+   *  the heads) and early (per pass: the policy the move head would give at that point). */
+  forward(board, castle, ep, trace) {
+    const { T, cfg } = this, d = cfg.dim, h = cfg.heads, dh = d / h, passes = cfg.layers * (cfg.loops || 1);
     let x = new Float32Array(64 * d);
-    const looks = new Float32Array(cfg.layers * h * 64);
     const P = T["piece.weight"], S = T.square, C = T["castle.weight"], E = T["ep.weight"];
     for (let s = 0; s < 64; s++) for (let k = 0; k < d; k++)
       x[s * d + k] = P[board[s] * d + k] + S[s * d + k] + C[castle * d + k] + E[ep * d + k];
 
-    for (let l = 0; l < cfg.layers; l++) {
-      const W = (n) => T[`blocks.${l}.${n}`];
-      const y = rmsnorm(x, d, W("n1.weight"));
+    if (trace) Object.assign(trace, { tokens: x.slice(), attn: [], early: [] });
+
+    for (let step = 0; step < passes; step++) {
+      const W = (n) => T[`blocks.${step % cfg.layers}.${n}`];
+      // per-pass gain and shift: lets a block that is used several times behave differently each time
+      const film = (y, k) => {
+        if (!T.film) return y;
+        const g = (step * 4 + k) * d, b = g + d;
+        for (let i = 0; i < y.length; i++) y[i] = y[i] * (1 + T.film[g + (i % d)]) + T.film[b + (i % d)];
+        return y;
+      };
+      const seen = trace && new Float32Array(4096);
+      const y = film(rmsnorm(x, d, W("n1.weight")), 0);
       const qkv = linear(y, 64, W("qkv.weight"), null, d, 3 * d);
       const part = (p) => {
         const o = new Float32Array(64 * d);
@@ -162,7 +187,7 @@ export class Pawn {
         for (let j = 0; j < 64; j++) z += row[j] = Math.exp(row[j] - mx);
         for (let j = 0; j < 64; j++) {
           const p = row[j] / z, vj = j * d + hh * dh;
-          looks[(l * h + hh) * 64 + j] += p / 64;
+          if (seen) seen[i * 64 + j] += p / h;
           for (let c = 0; c < dh; c++) a[qi + c] += p * v[vj + c];
         }
       }
@@ -170,7 +195,7 @@ export class Pawn {
       for (let i = 0; i < x.length; i++) x[i] += pr[i];
 
       const hid = Math.trunc(cfg.mlp_mult * d);
-      const up = linear(rmsnorm(x, d, W("n2.weight")), 64, W("up.weight"), null, d, 2 * hid);
+      const up = linear(film(rmsnorm(x, d, W("n2.weight")), 2), 64, W("up.weight"), null, d, 2 * hid);
       const gated = new Float32Array(64 * hid);
       for (let s = 0; s < 64; s++) for (let c = 0; c < hid; c++) {
         const g = up[s * 2 * hid + c];
@@ -178,17 +203,22 @@ export class Pawn {
       }
       const dn = linear(gated, 64, W("down.weight"), null, hid, d);
       for (let i = 0; i < x.length; i++) x[i] += dn[i];
+      if (trace) { trace.attn.push(seen); trace.early.push(this.moveHead(rmsnorm(x, d, T["norm.weight"]))); }
     }
 
     x = rmsnorm(x, d, T["norm.weight"]);
-    const pd = cfg.policy_dim;
-    const pq = linear(x, 64, T["pq.weight"], T["pq.bias"], d, pd);
-    const pk = linear(x, 64, T["pk.weight"], T["pk.bias"], d, pd);
-    const policy = linear(pq, 64, pk, null, pd, 64);
-    for (let i = 0; i < 4096; i++) policy[i] /= Math.sqrt(pd);
+    const policy = this.moveHead(x);
+    if (!T["v1.weight"]) return { policy, value: null };
     const v1 = gelu(linear(x, 64, T["v1.weight"], T["v1.bias"], d, cfg.value_dim));
     const v2 = gelu(linear(v1, 1, T["v2.weight"], T["v2.bias"], 64 * cfg.value_dim, 64));
-    return { policy, value: linear(v2, 1, T["v3.weight"], T["v3.bias"], 64, 1)[0], looks };
+    return { policy, value: linear(v2, 1, T["v3.weight"], T["v3.bias"], 64, 1)[0] };
+  }
+
+  /** x: normalised tokens -> 64 x 64 scores, from-square x to-square */
+  moveHead(x) {
+    const { T, cfg } = this, d = cfg.dim, pd = cfg.policy_dim;
+    const pq = linear(x, 64, T["pq.weight"], T["pq.bias"], d, pd), pk = linear(x, 64, T["pk.weight"], T["pk.bias"], d, pd);
+    return linear(pq, 64, pk, null, pd, 64).map((v) => v / Math.sqrt(pd));
   }
 
   gab(y, W) {
@@ -203,7 +233,12 @@ export class Pawn {
       cfg.gab_hidden, W("gab.norm1.weight"), W("gab.norm1.bias"));
     const mix = layernorm(gelu(linear(c, 1, W("gab.mix.weight"), W("gab.mix.bias"), cfg.gab_hidden, cfg.heads * nt)),
       nt, W("gab.norm2.weight"), W("gab.norm2.bias"));
-    return linear(mix, cfg.heads, T["templates.weight"], T["templates.bias"], nt, 4096);
+    if (!cfg.gab_rel) return linear(mix, cfg.heads, T["templates.weight"], T["templates.bias"], nt, 4096);
+    // 225 values per head, one for every (rank, file) offset between two squares
+    const rel = linear(mix, cfg.heads, T["templates.weight"], null, nt, 225), out = new Float32Array(cfg.heads * 4096);
+    for (let h = 0; h < cfg.heads; h++) for (let i = 0; i < 64; i++) for (let j = 0; j < 64; j++)
+      out[(h * 64 + i) * 64 + j] = rel[h * 225 + ((i >> 3) - (j >> 3) + 7) * 15 + (i & 7) - (j & 7) + 7];
+    return out;
   }
 }
 
@@ -227,17 +262,25 @@ export function encodeFen(fen) {
 }
 const sq = (s) => s.charCodeAt(0) - 97 + 8 * (s.charCodeAt(1) - 49);
 
-/** legal: UCI moves. Returns them sorted by probability, plus the win estimate for the side to move.
- *  looks is returned in real board squares (a1 = 0), whichever side is to move. */
-export function think(model, fen, legal) {
-  const e = encodeFen(fen), x = e.flip ? 56 : 0;
-  const { policy, value, looks } = model.forward(e.board, e.castle, e.ep);
-  const mv = legal.filter((u) => u.length < 5 || u[4] === "q")
-    .map((uci) => ({ uci, s: policy[(sq(uci) ^ x) * 64 + (sq(uci.slice(2)) ^ x)] }))
-    .sort((a, b) => b.s - a.s);
-  let z = 0;
-  for (const m of mv) z += m.p = Math.exp(m.s - mv[0].s);
-  for (const m of mv) m.p /= z;
-  const real = e.flip ? looks.map((_, i) => looks[i ^ 56]) : looks;
-  return { moves: mv, win: sigmoid(value), policy, value, looks: real };
+/** legal: UCI moves. Returns them sorted by probability, plus the win estimate for the side to move (null if
+ *  the model has no value head). With trace: everything the page needs to show how the move was found. */
+export function think(model, fen, legal, trace) {
+  const e = encodeFen(fen), x = e.flip ? 56 : 0, tr = trace ? {} : null;
+  const { policy, value } = model.forward(e.board, e.castle, e.ep, tr);
+  const usable = legal.filter((u) => u.length < 5 || u[4] === "q");
+  const rank = (pol) => {
+    const mv = usable.map((uci) => ({ uci, s: pol[(sq(uci) ^ x) * 64 + (sq(uci.slice(2)) ^ x)] })).sort((a, b) => b.s - a.s);
+    let z = 0;
+    for (const m of mv) z += m.p = Math.exp(m.s - mv[0].s);
+    for (const m of mv) m.p /= z;
+    return mv;
+  };
+  const out = { moves: rank(policy), win: value === null ? null : sigmoid(value), policy, value };
+  if (tr) {
+    const { T, cfg: { dim: d } } = model;
+    out.trace = { ...e, policy, tokens: tr.tokens, attn: tr.attn, early: tr.early.map((p) => rank(p)[0]),
+      parts: { piece: T["piece.weight"].slice(), square: T.square.slice(),
+        castle: T["castle.weight"].slice(e.castle * d, (e.castle + 1) * d), ep: T["ep.weight"].slice(e.ep * d, (e.ep + 1) * d) } };
+  }
+  return out;
 }

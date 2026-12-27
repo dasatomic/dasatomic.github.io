@@ -1,33 +1,33 @@
 ---
 layout: null
-title:  "Chess without thinking: 27 tiny neural networks to play against"
+title:  "Chess without thinking: two tiny neural networks to play against"
 date:   2026-12-23 12:00:00 +0100
 categories: AI
-excerpt: "I trained 27 chess transformers, from 1,632 to 908,384 parameters. None of them calculates ahead: they look at the board once and move. They all run in your browser, so you can play them right away."
+excerpt: "Two tiny chess transformers, with 52,832 and 86,272 parameters. Neither calculates ahead: they look at the board once and move. Play them in your browser and see, step by step, how every move is found."
 ---
 <!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Chess without thinking: 27 tiny neural networks — dasatomic</title>
-<meta name="description" content="Play chess in your browser against 27 tiny transformers, from 1,632 to 908,384 parameters, with no move search at all.">
+<title>Chess without thinking: two tiny neural networks — dasatomic</title>
+<meta name="description" content="Play chess in your browser against two tiny transformers with no move search at all, and see step by step how every move is found.">
 <link rel="canonical" href="https://dasatomic.com/ai/2026/12/23/chess-without-thinking.html">
 {% include goatcounter.html %}
-<link rel="stylesheet" href="/assets/sah/sah.css?v=2">
+<link rel="stylesheet" href="/assets/sah/sah.css?v=3">
 </head>
 <body>
 <div class="masthead"><div class="wrap">
   <a class="brand" href="/">dasatomic</a>
   <nav class="mast-nav">
-    <a href="#play">Play</a><a href="#details">Model details</a><a href="#strength">Strength</a><a href="#models">All models</a><a href="#method">Method</a>
+    <a href="#play">Play</a><a href="#how">How it moves</a><a href="#models">The two models</a><a href="#method">Method</a>
     <button class="tbtn" id="themeBtn" type="button">Dark theme</button>
   </nav>
 </div></div>
 <div class="wrap">
 <header class="post">
   <h1>Chess without thinking</h1>
-  <p class="dek">I trained 27 small neural networks to play chess. None of them calculates ahead: it looks at the board once and plays a move. The smallest has 1,632 parameters, the largest 908,384. Pick an opponent and play.</p>
+  <p class="dek">How small can a neural network be and still play decent chess without calculating ahead? These are the smallest I have trained that pass 1400 and 1800 Elo. Each looks at the board once and plays a move. Pick an opponent, and see below the board how it found its move.</p>
   <p class="byline"><span>December 23, 2026</span><span>·</span><span>Everything runs on your device</span></p>
 </header>
 
@@ -46,52 +46,45 @@ excerpt: "I trained 27 chess transformers, from 1,632 to 908,384 parameters. Non
       <button class="tbtn" id="pauseBtn" type="button" hidden>Pause</button>
     </div>
     <p id="status" class="status" role="status">Loading…</p>
-    <div class="sub">Model's estimate: White's winning chances <b id="wpText">—</b></div>
-    <div class="wp"><i id="wp"></i></div>
+    <div id="wpBox"><div class="sub">Model's estimate: White's winning chances <b id="wpText">—</b></div>
+    <div class="wp"><i id="wp"></i></div></div>
     <div class="sub" id="candHead">Moves the model considered</div>
     <ol id="cand"></ol>
     <div id="moves" tabindex="0" role="region" aria-label="Moves played"></div>
   </div>
 </section>
 
+<section id="how" aria-label="How the move was found" hidden></section>
+
+<p class="small">You can also watch the two models play each other: pick one for White and one for Black. Models always play the move they find most likely, so the same two models always play the same game.</p>
+
+<h2 id="models">The two models</h2>
+<div class="tblwrap"><table id="tbl"><thead><tr><th>Model</th><th class="n">Parameters</th><th class="n">Elo</th><th class="n">Puzzles</th><th class="n">Training time</th><th class="n">File</th><th></th></tr></thead><tbody></tbody></table></div>
+<p class="small">Smallest means fewest parameters used to choose a move. Puzzles: share solved out of the 10,000 Lichess puzzles in DeepMind's set. The 1400 model's file is the larger one because it is stored uncompressed and also holds the part that estimates who is winning.</p>
+
 <section id="details" aria-label="Model details"></section>
 
-<p class="small">You can also watch two models play each other: pick a model for both White and Black. Models always play the move they find most likely, so the same two models always play the same game.</p>
-
 <div class="col">
-<h2 id="strength">How many parameters buy how much rating</h2>
-<p>I wanted to see how small a network can get and still play decent chess in a single pass, with no search. For the main ladder I trained 14 sizes, with the large 908K-parameter model as the starting point.</p>
-</div>
-<figure>
-  <p class="fig-t">Strength grows with size, from about 950 to about 2100</p>
-  <p class="fig-s">Elo on Stockfish's scale, by number of parameters (log axis). Click a point to play that model.</p>
-  <div id="chart"></div>
-  <figcaption><span class="key full"></span>main ladder and the large model &nbsp; <span class="key hollow"></span>short test runs on 10 million positions. Only models with a measured Elo are shown; the rest are in the table.</figcaption>
-</figure>
-<div class="col">
-<p>Below about ten thousand parameters, size hardly helps: the five smallest models on the main ladder all fall between 949 and 986. Then comes a sharp rise, from 1086 to 1316 between 15 and 25 thousand parameters. Beyond that, strength keeps growing with size, but the comparison isn't perfectly clean: larger models were trained on more positions, and those from 155 thousand parameters up also have an extra part that adapts attention to the geometry of the board.</p>
-</div>
-
-<h2 id="models">All models</h2>
-<div class="tblwrap"><table id="tbl"><thead><tr><th>Model</th><th class="n">Parameters</th><th class="n">Elo</th><th class="n">Puzzles</th><th class="n">Positions</th><th class="n">Training time</th><th class="n">File</th><th></th></tr></thead><tbody></tbody></table></div>
-<p class="small">Parameters: only those used to choose a move, without the part that evaluates the position. Puzzles: share solved out of the 10,000 Lichess puzzles in DeepMind's set. Positions: training positions, in millions. “—” means the Elo was not measured.</p>
-
-<div class="col">
-<h2 id="method">How it was made</h2>
-<p>The architecture and training recipe come from Deven Joshi's <a href="https://github.com/d3xvn/pawn">Pawn</a> project (MIT license). I ported it to PyTorch and repeated the training on an AMD graphics card at home. After 180 million positions and about seven hours, the large model solved 74.8% of the puzzles, practically the same as the original. I then trained smaller versions the same way.</p>
-<p>Each square of the board is one token, and the board is always seen from the side of the player to move. The output is a score for every “from square, to square” pair; illegal moves are thrown out and the highest-scoring one is played. The training positions come from the open <a href="https://database.lichess.org/#evals">Lichess database</a> of Stockfish evaluations.</p>
-<p>Two models are compressed versions of the large one: one with 8-bit weights (985 KB) and one with mostly 4-bit weights (612 KB), trained a little longer to tolerate the rounding. They solve 74.6% and 73.0% of the puzzles.</p>
-<p>On this page the models run in plain JavaScript. On 151 test positions, all 27 pick the same move as the PyTorch version.</p>
+<h2 id="method">How they were made</h2>
+<p>The architecture and training recipe come from Deven Joshi's <a href="https://github.com/d3xvn/pawn">Pawn</a> project (MIT license), which I ported to PyTorch to train on an AMD graphics card at home. The training positions come from the open <a href="https://database.lichess.org/#evals">Lichess database</a> of Stockfish evaluations.</p>
+<p>The <strong>1400 model</strong> is the plain recipe made small: two layers, trained on 60 million positions to predict Stockfish's best moves.</p>
+<p>The <strong>1800 model</strong> has only about 60% more parameters. The rest of the gain comes from using them better:</p>
+<ul>
+<li><strong>Layers are reused.</strong> The same two layers run four times, with small adjustments for each pass.</li>
+<li><strong>Attention knows the board's geometry.</strong> It learns patterns over the distance and direction between squares, which suits diagonals, files and knight jumps.</li>
+<li><strong>It had a teacher.</strong> 90% of its training target for moves came from a larger model with 908,384 parameters, and 10% from Stockfish.</li>
+<li><strong>Its weights take 6 bits each.</strong> After training on 100 million positions it saw 12 million more to get used to the rounding.</li>
+</ul>
+<p>On this page the models run in plain JavaScript. On 205 test positions, both pick the same move as the PyTorch version.</p>
 <h3>Limitations</h3>
 <ul>
-<li><strong>The Elo is not a human rating.</strong> It was measured in games against Stockfish 19 at limited strength, at 0.1 s per move, and is probably too high. Stockfish doesn't go below 1320, so weaker models were rated indirectly, through games against stronger models.</li>
+<li><strong>The Elo is not a human rating.</strong> It was measured in games against Stockfish 19 at limited strength, at 0.1 s per move, and is probably too high. The 1800 model measured 1809 ± 7, so it is only just past the line.</li>
 <li><strong>The models don't remember the game.</strong> They only see the current position, so they may repeat moves even when winning.</li>
 <li><strong>They always promote to a queen.</strong> You can choose your piece.</li>
 </ul>
 <p class="small">Chess rules: <a href="https://github.com/jhlywa/chess.js">chess.js</a> (<a href="/assets/sah/chess.js.LICENSE">license</a>). Model weights: <a href="/assets/sah/modeli/LICENSE">MIT license of the original project</a>.</p>
 </div>
 </div>
-<div id="tip" hidden></div>
-<script type="module" src="/assets/sah/app.js?v=2"></script>
+<script type="module" src="/assets/sah/app.js?v=3"></script>
 </body>
 </html>

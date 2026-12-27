@@ -1,4 +1,4 @@
-import { Pawn, think } from "./engine.js?v=2";
+import { Pawn, think } from "./engine.js?v=3";
 const models = new Map();
 function load(m) {
   if (!models.has(m.file)) {
@@ -11,7 +11,7 @@ function load(m) {
   return models.get(m.file);
 }
 const timed = (net, fen, legal) => { const t = performance.now(), r = think(net, fen, legal); return [r, performance.now() - t]; };
-onmessage = async ({ data: { id, model, fen, legal, bench } }) => {
+onmessage = async ({ data: { id, model, fen, legal, bench, trace } }) => {
   try {
     const net = await load(model);
     let [r, ms] = timed(net, fen, legal);
@@ -20,6 +20,6 @@ onmessage = async ({ data: { id, model, fen, legal, bench } }) => {
       while (all.length < 3 || (all.length < 15 && performance.now() < end)) all.push(timed(net, fen, legal)[1]);
       ms = all.sort((a, b) => a - b)[all.length >> 1];
     }
-    postMessage({ id, moves: r.moves, win: r.win, looks: r.looks, ms });
+    postMessage({ id, moves: r.moves, win: r.win, ms, trace: trace && think(net, fen, legal, true).trace });
   } catch (e) { postMessage({ id, error: String(e.message || e) }); }
 };
