@@ -1,20 +1,21 @@
 import { Chess } from "./chess.js";
-import { arch } from "./arch.js?v=3";
-import { createViz } from "./viz.js?v=3";
+import { arch } from "./arch.js?v=4";
+import { createViz } from "./viz.js?v=4";
 const $ = (id) => document.getElementById(id), num = (n) => n.toLocaleString("en-US");
-const models = await (await fetch(new URL("models.json?v=3", import.meta.url))).json();
+const models = await (await fetch(new URL("models.json?v=4", import.meta.url))).json();
 const byId = Object.fromEntries(models.map((m) => [m.id, m]));
 const GLYPH = { k: "♚", q: "♛", r: "♜", b: "♝", n: "♞", p: "♟" }, VS = "\uFE0E";
 const pct = (x) => (100 * x).toFixed(1) + "%";
 
 /* ---- models ---- */
+const size = (m) => num(m.bytes) + " bytes", hasValue = (m) => !m.bits; // compressed files leave out the value head
 for (const [el, start] of [[$("selW"), "me"], [$("selB"), models[0].id]]) {
   el.add(new Option("You", "me"));
-  for (const m of models) el.add(new Option(`${m.name} (${num(m.params)} parameters)`, m.id));
+  for (const m of models) el.add(new Option(`${m.name} (${size(m)})`, m.id));
   el.value = start;
 }
 
-const worker = new Worker(new URL("worker.js?v=3", import.meta.url), { type: "module" });
+const worker = new Worker(new URL("worker.js?v=4", import.meta.url), { type: "module" });
 const waiting = new Map();
 let seq = 0;
 worker.onmessage = ({ data }) => { waiting.get(data.id)?.(data); waiting.delete(data.id); };
@@ -30,7 +31,7 @@ async function preview() { // nothing played yet: show how the opponent reads th
   if (!m) return viz.hide();
   const fen = game.fen(), legal = game.moves({ verbose: true }).map((x) => x.lan), r = await ask(m, fen, legal, { trace: true });
   if (id !== turnId || r.error) return;
-  viz.show({ model: m, fen, moves: r.moves, trace: r.trace, flipped: flipped(), note: `Before the first move: how the ${m.name} reads the starting position. This updates every time a model moves.` }, false);
+  viz.show({ model: m, fen, moves: r.moves, trace: r.trace, flipped: flipped(), note: `Before the first move: how the ${m.name} (${size(m)}) reads the starting position. This updates every time a model moves.` }, false);
 }
 
 /* ---- game ---- */
@@ -100,7 +101,7 @@ function showThought(r, fen) {
     return li;
   }));
 }
-const values = (id) => id !== "me" && id !== "h_heads14_d56_b6"; // which models estimate who is winning
+const values = (id) => id !== "me" && hasValue(byId[id]); // which models estimate who is winning
 function clearThought() { $("wpBox").hidden = !values($("selW").value) && !values($("selB").value); $("wpText").textContent = "—"; $("wp").style.width = "50%"; $("cand").textContent = ""; $("candHead").textContent = "Moves the model considered"; }
 
 async function step() {
@@ -170,26 +171,25 @@ function dur(s) {
   return t < 60 ? `${t} min` : `${Math.floor(t / 60)} h ${t % 60} min`;
 }
 const big = (n) => (n >= 1e6 ? (n / 1e6).toFixed(1) + " million" : num(n));
-const STORAGE = { m053_d48l2: "uncompressed, including the value head", h_heads14_d56_b6: "6-bit whole numbers, no value head" };
 let shown = null, built = null;
 function details(pick) {
   const now = [$("selB").value, $("selW").value].filter((x) => x !== "me");
   shown = pick || (now.includes(shown) ? shown : now[0]) || shown || models[0].id;
   if (shown === built) return;
   built = shown;
-  const m = byId[shown], c = m.config, a = arch(c, m.id !== "h_heads14_d56_b6"), many = a.passes > 1;
+  const m = byId[shown], c = m.config, a = arch(c, hasValue(m)), many = a.passes > 1;
   const fact = (k, v, s = "", id = "") => `<div><dt>${k}</dt><dd${id && ` id="${id}"`}>${v}${s && `<small>${s}</small>`}</dd></div>`;
   const maxPart = Math.max(...a.parts.map((p) => p[1]));
   const deck = Array.from({ length: a.passes - 1 }, (_, i) => `${4 * (i + 1)}px ${-4 * (i + 1)}px 0 -1px var(--s2),${4 * (i + 1)}px ${-4 * (i + 1)}px 0 0 var(--t3)`).join();
   const vec = `<div class="vec" aria-hidden="true">${`<span>${"<i></i>".repeat(a.dh)}</span>`.repeat(a.h)}</div>`;
   $("details").innerHTML = `
-  <div class="dhead"><div><h2>${m.name}</h2><span class="small">${num(m.params)} parameters · <code>${m.id}</code></span></div>
-    <div class="seg" role="group" aria-label="Model to show">${models.map((x) => `<button class="tbtn" type="button" data-show="${x.id}" aria-pressed="${x.id === shown}">${x.name}</button>`).join("")}</div></div>
+  <div class="dhead"><div><h2>${m.name} <small>${size(m)}</small></h2><span class="small">${num(m.params)} parameters · <code>${m.id}</code></span></div>
+    <div class="seg" role="group" aria-label="Model to show">${models.map((x) => `<button class="tbtn" type="button" data-show="${x.id}" aria-pressed="${x.id === shown}">${x.name} <small>${size(x)}</small></button>`).join("")}</div></div>
   <dl class="facts">
-    ${fact("File size", num(m.bytes) + " bytes", STORAGE[m.id])}
+    ${fact("File size", num(m.bytes) + " bytes", m.storage)}
     ${fact("Time per move", "measuring…", "", "dMs")}
-    ${fact("Training time", dur(trainSecs(m)), m.ftSeconds ? `${dur(m.seconds)}, then ${dur(m.ftSeconds)} of fine-tuning at 6 bits` : `${num(m.rate)} positions per second`)}
-    ${fact("Training positions", big(m.positions + (m.ftPositions || 0)), m.ftPositions ? "from Lichess, taught mostly by a larger model" : "Stockfish-evaluated, from Lichess")}
+    ${fact("Training time", dur(trainSecs(m)), m.ftSeconds ? `${dur(m.seconds)}, then ${dur(m.ftSeconds)} of fine-tuning at ${m.bits} bits` : `${num(m.rate)} positions per second`)}
+    ${fact("Training positions", big(m.positions + (m.ftPositions || 0)), m.ftPositions ? "from Lichess, with a larger model as teacher" : "Stockfish-evaluated, from Lichess")}
     ${fact("Elo", `${m.elo} ± ${m.err}`, `${num(m.games)} games; Stockfish's scale, not a human rating`)}
     ${fact("Puzzles solved", pct(m.puzzles), "of 10,000")}
     ${fact("Finds Stockfish's best move", pct(m.acc), "on positions not used in training")}
@@ -222,11 +222,11 @@ async function measure(m) {
   $("dMs").innerHTML = `${ms(r.ms)}<small>measured just now on your device</small>`;
 }
 
-/* ---- the two models ---- */
+/* ---- the models ---- */
 for (const m of models) {
   const tr = document.createElement("tr"); tr.dataset.model = m.id;
-  tr.innerHTML = `<td><b>${m.name}</b></td><td class="n">${num(m.params)}</td><td class="n">${m.elo} <small>± ${m.err}</small></td><td class="n">${pct(m.puzzles)}</td>
-    <td class="n">${dur(trainSecs(m))}</td><td class="n"><a href="/assets/sah/modeli/${m.file}" download>${num(m.bytes)} bytes</a></td><td><button class="tbtn" type="button">Play</button></td>`;
+  tr.innerHTML = `<td><b>${m.name}</b> <small>${size(m)}</small></td><td class="n">${num(m.params)}</td><td class="n">${m.elo} <small>± ${m.err}</small></td><td class="n">${pct(m.puzzles)}</td>
+    <td class="n">${dur(trainSecs(m))}</td><td class="n"><a href="/assets/sah/modeli/${m.file}" download>Download</a></td><td><button class="tbtn" type="button">Play</button></td>`;
   tr.querySelector("button").setAttribute("aria-label", "Play against the " + m.name);
   tr.querySelector("button").onclick = () => choose(m.id);
   $("tbl").tBodies[0].append(tr);

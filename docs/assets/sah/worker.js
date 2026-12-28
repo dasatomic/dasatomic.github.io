@@ -1,4 +1,4 @@
-import { Pawn, think } from "./engine.js?v=3";
+import { Pawn, think } from "./engine.js?v=4";
 const models = new Map();
 function load(m) {
   if (!models.has(m.file)) {

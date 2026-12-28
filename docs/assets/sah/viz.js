@@ -68,7 +68,7 @@ export function createViz(root) {
   function draw() {
     const { t, m, fen, moves, dim: d, note } = cur, white = !t.flip, san = (u) => { const c = new Chess(fen); return c.move(u).san; };
     const best = moves[0], bf = sqIdx(best.uci), bt = sqIdx(best.uci.slice(2)), n = fen.split(" ")[5];
-    q(".vcap").textContent = note || `Move ${n}, ${white ? "White" : "Black"}: the ${m.name} played ${san(best.uci)}. These are its actual numbers. Click a square in step 1 to follow it.`;
+    q(".vcap").textContent = note || `Move ${n}, ${white ? "White" : "Black"}: the ${m.name} (${num(m.bytes)} bytes) played ${san(best.uci)}. These are its actual numbers. Click a square in step 1 to follow it.`;
 
     q(".t1").textContent = white ? "Every square becomes a code: 0 is empty, 1–6 are its own pieces, 7–12 the opponent's."
       : "Every square becomes a code: 0 is empty, 1–6 are its own pieces, 7–12 the opponent's. The model plays Black here, so the board is flipped and the colours swapped: it always sees itself as White.";
