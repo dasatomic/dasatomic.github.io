@@ -1,6 +1,6 @@
 // "Look inside the model": one forward pass, stage by stage. Every number shown is read from the trace of the real pass.
 import { Chess } from "./chess.js";
-import { num, pct, sqName, sqIdx, cell, piece, what, paint, top, BLUE, ORANGE } from "./draw.js?v=5";
+import { num, pct, sqName, sqIdx, viewer, piece, what, paint, top, BLUE, ORANGE } from "./draw.js?v=6";
 const sign = (v) => (v < 0 ? "−" : ""), fix = (v, n) => Math.abs(v).toLocaleString("en-US", { minimumFractionDigits: n, maximumFractionDigits: n });
 const digits = (m, n) => (m >= 1000 ? 0 : m >= 100 ? Math.min(1, n) : m >= 10 ? Math.min(2, n) : n); // fewer decimals for larger numbers
 const f = (v, n = 2) => { const t = fix(v, digits(Math.abs(v), n)); return (/[1-9]/.test(t) ? sign(v) : "") + t; };
@@ -9,12 +9,12 @@ const best = (a, score = (x) => x) => { let b = 0; for (let i = 1; i < a.length;
 const order = (a) => Array.from(a.keys()).sort((x, y) => a[y] - a[x]);
 
 export function createInside(root) {
-  let run, t, c, d, stages = [], at = 0, sq = 0, k = null, head = null, to = null, real, san;
+  let run, t, c, d, stages = [], at = 0, sq = 0, k = null, head = null, to = null, real, san, view;
   const q = (s) => root.querySelector(s), name = (s) => sqName(real(s)), row = (a, s, w = d) => a.subarray(s * w, (s + 1) * w);
   root.innerHTML = `
   <div class="ibar"><div class="rail" role="group" aria-label="Stages"></div>
     <div class="inav"><h3 class="ititle" aria-live="polite"></h3><span><button class="tbtn" type="button" data-go="-1">Back</button> <button class="tbtn main" type="button" data-go="1">Next</button></span></div></div>
-  <div class="igrid"><div class="ileft"><div class="vb iboard" role="group" aria-label="The board as the model sees it"></div><p class="small bcap"></p>
+  <div class="igrid"><div class="ileft"><div class="vb iboard" role="group" aria-label="The position before the move"></div><p class="small bcap"></p>
     <div class="hbox"><div class="cv heat"><canvas></canvas><i></i></div><p class="small hcap"></p></div></div><div class="iright"></div></div>`;
 
   /* ---- building blocks ---- */
@@ -31,19 +31,19 @@ export function createInside(root) {
     box.querySelectorAll("canvas").forEach((cv, i) => paint(cv, rows[i][1], d, 1, s));
   }
   const table = (heads, rows) => `<div class="tblwrap"><table class="itbl"><thead><tr>${heads.map((h, i) => `<th${i ? ' class="n"' : ""}>${h}</th>`).join("")}</tr></thead><tbody>${rows.map((r) => `<tr${r.on ? ' class="on"' : ""}>${r.map((x, i) => `<td${i ? ' class="n"' : ""}>${x}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
-  const label = (s) => `<b>${name(s)}</b> ${piece(t.board[s])}`;
+  const label = (s) => `<b>${name(s)}</b> ${piece(t.board[s], t.flip)}`;
   const right = (html) => { q(".iright").innerHTML = html; };
 
   /* shade: 0..1 per square; opt.codes shows the input codes, opt.marks outlines squares, opt.arrow draws the move */
   function board(caption, shade, opt = {}) {
     q(".iboard").innerHTML = Array.from({ length: 64 }, (_, i) => {
-      const s = cell(i >> 3, i & 7), code = t.board[s];
-      return `<button type="button" data-i="${s}" aria-pressed="${s === sq}" class="${shade ? "sh" : ((i >> 3) + i) % 2 ? "d" : "l"}"${shade ? ` style="--a:${shade[s].toFixed(3)}"` : ""} aria-label="${name(s)}: ${what(code)}">${piece(code)}${opt.codes ? `<small>${code}</small>` : ""}</button>`;
+      const s = view(i), code = t.board[s];
+      return `<button type="button" data-i="${s}" aria-pressed="${s === sq}" class="${shade ? "sh" : ((i >> 3) + i) % 2 ? "d" : "l"}"${shade ? ` style="--a:${shade[s].toFixed(3)}"` : ""} aria-label="${name(s)}: ${what(code, t.flip)}">${piece(code, t.flip)}${opt.codes ? `<small>${code}</small>` : ""}</button>`;
     }).join("") + (opt.arrow ? arrow(...opt.arrow) : "");
     q(".bcap").innerHTML = caption;
   }
   function arrow(a, b) {
-    const xy = (s) => [(s & 7) + 0.5, 7.5 - (s >> 3)], [x1, y1] = xy(a), [x2, y2] = xy(b), l = Math.hypot(x2 - x1, y2 - y1), ux = (x2 - x1) / l, uy = (y2 - y1) / l;
+    const xy = (s) => { const i = view(s, true); return [(i & 7) + 0.5, (i >> 3) + 0.5]; }, [x1, y1] = xy(a), [x2, y2] = xy(b), l = Math.hypot(x2 - x1, y2 - y1), ux = (x2 - x1) / l, uy = (y2 - y1) / l;
     const hx = x2 - ux * 0.42, hy = y2 - uy * 0.42;
     return `<svg viewBox="0 0 8 8" aria-hidden="true"><g class="best"><line x1="${x1}" y1="${y1}" x2="${hx}" y2="${hy}" stroke-width=".17"/><path d="M${x2} ${y2}L${hx - uy * 0.36} ${hy + ux * 0.36}L${hx + uy * 0.36} ${hy - ux * 0.36}Z"/></g></svg>`;
   }
@@ -61,12 +61,13 @@ export function createInside(root) {
   /* ---- the stages ---- */
   function input() {
     const code = t.board[sq];
-    board("Click any square to follow it through the whole model.", null, { codes: true });
+    board("The position just before the move. Click any square to follow it through the whole model.", null, { codes: true });
     heat(null);
-    right(`<p>This is everything the model gets: <b>one code per square</b>, plus two more numbers. 0 is an empty square, 1–6 are its own pawn, knight, bishop, rook, queen and king, and 7–12 are the opponent's.${t.flip ? " It plays Black here, so the board is flipped and the colours swapped: it always sees itself as White." : ""}</p>
-      <p class="eq">${name(sq)} holds ${what(code)} → <b>${code}</b></p>
-      <p class="small">The exact input, laid out like the board:</p>
-      <div class="codes">${Array.from({ length: 64 }, (_, i) => { const s = cell(i >> 3, i & 7); return `<span${s === sq ? ' class="on"' : ""}>${t.board[s]}</span>`; }).join("")}</div>
+    right(`<p>This is everything the model gets: <b>one code per square</b>, plus two more numbers. 0 is an empty square, 1–6 are its own pawn, knight, bishop, rook, queen and king, and 7–12 are the opponent's. Here the model plays <b>${t.flip ? "Black" : "White"}</b>.</p>
+      <p class="eq">${name(sq)} holds ${what(code, t.flip)} → <b>${code}</b></p>
+      <p class="small">The exact input, laid out like the board on this page:</p>
+      <div class="codes">${Array.from({ length: 64 }, (_, i) => { const s = view(i); return `<span${s === sq ? ' class="on"' : ""}>${t.board[s]}</span>`; }).join("")}</div>
+      ${t.flip ? `<p class="small">Internally the model also reads the board from Black's side, so it needs to learn only one side of the game. This page turns the boards back, so they match the real one.</p>` : ""}
       <p>Castling rights: code <b>${t.castle}</b> of 0–15. En passant: code <b>${t.ep}</b>${t.ep ? `, the ${"abcdefgh"[t.ep - 1]}-file` : ", none"}.</p>
       <p>It gets no list of legal moves, no earlier moves and no rules.</p>`);
   }
@@ -74,7 +75,7 @@ export function createInside(root) {
     const code = t.board[sq], P = t.parts;
     board(`Following <b>${name(sq)}</b>. Click another square to switch.`);
     state(t.tokens, "at the start");
-    right(`<p>A code like ${code} says nothing by itself, so the model looks up lists of ${d} numbers it learned in training. Four lists are added up: for the piece, for the square it stands on, for castling rights and for en passant.</p><p>For <b>${name(sq)}</b>, ${what(code)}:</p><div class="sumbox"></div>`);
+    right(`<p>A code like ${code} says nothing by itself, so the model looks up lists of ${d} numbers it learned in training. Four lists are added up: for the piece, for the square it stands on, for castling rights and for en passant.</p><p>For <b>${name(sq)}</b>, ${what(code, t.flip)}:</p><div class="sumbox"></div>`);
     const rows = [["piece", row(P.piece, code)], ["square", row(P.square, sq)], ["castling", P.castle], ["en passant", P.ep], ["start value", row(t.tokens, sq)]];
     sum(q(".sumbox"), rows, rows[4][1]);
   }
@@ -133,7 +134,7 @@ export function createInside(root) {
   }
   function move() {
     const m = run.moves[0], s = san(m.uci), [a, b] = t.played;
-    board(t.flip ? "Shown as the model sees it: its own side at the bottom." : "The chosen move.", null, { arrow: [a, b] });
+    board(`The chosen move, <b>${s}</b>, on the real board.`, null, { arrow: [a, b] });
     heat(null);
     right(`<p class="big"><b>${s}</b> ${pct(m.p)}</p><p>The highest score wins. The model never tried a move out or looked at a reply: it went through these ${stages.length} stages once, and that is the whole decision.</p>
       <h4>How the choice formed</h4><p>The same scoring, applied after every pass:</p>
@@ -178,6 +179,8 @@ export function createInside(root) {
     /** run: as for the overview; trace: the full trace of the same position */
     show(r, trace, restart) {
       run = r; c = r.model.config; d = c.dim;
+      const at0 = viewer(trace.flip, r.flipped), back = []; for (let i = 0; i < 64; i++) back[at0(i)] = i;
+      view = (i, inverse) => (inverse ? back[i] : at0(i)); // drawn position -> model's square, or the other way round
       real = (i) => (trace.flip ? i ^ 56 : i);
       const names = {}; san = (u) => (names[u] ??= new Chess(run.fen).move(u).san);
       const pair = (u) => [real(sqIdx(u)), real(sqIdx(u.slice(2)))];

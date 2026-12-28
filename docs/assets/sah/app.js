@@ -1,8 +1,8 @@
 import { Chess } from "./chess.js";
-import { arch } from "./arch.js?v=5";
-import { createViz } from "./viz.js?v=5";
+import { arch } from "./arch.js?v=6";
+import { createViz } from "./viz.js?v=6";
 const $ = (id) => document.getElementById(id), num = (n) => n.toLocaleString("en-US");
-const models = await (await fetch(new URL("models.json?v=5", import.meta.url))).json();
+const models = await (await fetch(new URL("models.json?v=6", import.meta.url))).json();
 const byId = Object.fromEntries(models.map((m) => [m.id, m]));
 const GLYPH = { k: "♚", q: "♛", r: "♜", b: "♝", n: "♞", p: "♟" }, VS = "\uFE0E";
 const pct = (x) => (100 * x).toFixed(1) + "%";
@@ -15,7 +15,7 @@ for (const [el, start] of [[$("selW"), "me"], [$("selB"), models[0].id]]) {
   el.value = start;
 }
 
-const worker = new Worker(new URL("worker.js?v=5", import.meta.url), { type: "module" });
+const worker = new Worker(new URL("worker.js?v=6", import.meta.url), { type: "module" });
 const waiting = new Map();
 let seq = 0;
 worker.onmessage = ({ data }) => { waiting.get(data.id)?.(data); waiting.delete(data.id); };
@@ -26,12 +26,9 @@ const ask = (model, fen, legal, opt) => new Promise((res) => { const id = ++seq;
 const viz = createViz($("how"), async (r) => (await ask(r.model, r.fen, r.moves.map((m) => m.uci), { trace: "full" })).trace);
 let runs = []; // one per model move, so that taking a move back also takes its explanation back
 const plies = () => game.history().length;
-async function preview() { // nothing played yet: show how the opponent reads the position
-  const id = turnId, m = byId[$("selB").value] || byId[$("selW").value];
-  if (!m) return viz.hide();
-  const fen = game.fen(), legal = game.moves({ verbose: true }).map((x) => x.lan), r = await ask(m, fen, legal, { trace: true });
-  if (id !== turnId || r.error) return;
-  viz.show({ model: m, fen, moves: r.moves, trace: r.trace, flipped: flipped(), note: `Before the first move: how the ${m.name} (${size(m)}) reads the starting position. This updates every time a model moves.` }, false);
+function preview() { // no model move to explain yet
+  const m = byId[$("selB").value] || byId[$("selW").value];
+  if (m) viz.wait(`Play a move. When the ${m.name} answers, this shows step by step how it found its reply.`); else viz.hide();
 }
 
 /* ---- game ---- */
@@ -109,14 +106,14 @@ async function step() {
   thinking = false; error = null;
   if (over() || human() || (paused && auto())) return render();
   thinking = true; render();
-  const fen = game.fen(), legal = game.moves({ verbose: true }).map((m) => m.lan), mover = player();
+  const fen = game.fen(), prev = game.history().at(-1) || null, legal = game.moves({ verbose: true }).map((m) => m.lan), mover = player();
   const [r] = await Promise.all([ask(byId[mover], fen, legal, { trace: true }), sleep(auto() ? 600 : 300)]);
   if (id !== turnId) return; // a new game or a take-back happened meanwhile
   thinking = false;
   if (r.error) { error = r.error; return render(); }
   showThought(r, fen);
   game.move(r.moves[0].uci);
-  runs.push({ ply: plies(), model: byId[mover], fen, moves: r.moves, trace: r.trace, flipped: flipped() });
+  runs.push({ ply: plies(), model: byId[mover], fen, moves: r.moves, trace: r.trace, prev, flipped: flipped() });
   viz.show(runs.at(-1), !auto());
   step();
 }

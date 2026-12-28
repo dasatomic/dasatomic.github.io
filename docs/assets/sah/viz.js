@@ -1,7 +1,7 @@
 // "How the move was found": every step of one forward pass, drawn from the numbers the model really produced.
 import { Chess } from "./chess.js";
-import { createInside } from "./inside.js?v=5";
-import { GLYPH, VS, num, pct, sqName, sqIdx, cell, piece, what, paint, top } from "./draw.js?v=5";
+import { createInside } from "./inside.js?v=6";
+import { GLYPH, VS, num, pct, sqName, sqIdx, viewer, piece, what, paint, top } from "./draw.js?v=6";
 const calm = matchMedia("(prefers-reduced-motion:reduce)");
 
 /** full: (run) => Promise of the full trace, fetched only while the walkthrough is open */
@@ -9,10 +9,10 @@ export function createViz(root, full) {
   let cur = null, pick = 0, timers = [];
   const q = (s) => root.querySelector(s);
   root.innerHTML = `
-  <div class="vhead"><div><h2>How the move was found</h2><p class="vcap" role="status"></p></div><div class="vbtns"><button class="tbtn main" type="button" id="vInside" aria-expanded="false" aria-controls="inside">Look inside the model</button><button class="tbtn" type="button" id="vReplay">Replay</button></div></div>
+  <div class="vhead"><div><h2 class="vt">How the move was found</h2><p class="vcap" role="status"></p></div><div class="vbtns"><button class="tbtn main" type="button" id="vInside" aria-expanded="false" aria-controls="inside">Look inside the model</button><button class="tbtn" type="button" id="vReplay">Replay</button></div></div>
   <div id="inside" hidden></div>
   <div class="flow">
-    <article class="st s1"><h3><b>1</b>Read the board</h3><p class="t1"></p><div class="vb in" role="group" aria-label="The board as the model sees it"></div><p class="small x1"></p></article>
+    <article class="st s1"><h3><b>1</b>Read the board</h3><p class="t1"></p><div class="vb in" role="group" aria-label="The position before the move"></div><p class="small x1"></p></article>
     <article class="st s2"><h3><b>2</b>Turn every square into numbers</h3><p class="t2"></p><div class="sum"></div>
       <p class="small">All 64 squares, one row each. The outlined row is the chosen square.</p><div class="cv tok"><canvas></canvas><i></i></div>
       <p class="small lg"><span class="sw neg"></span>negative <span class="sw pos"></span>positive</p></article>
@@ -28,7 +28,7 @@ export function createViz(root, full) {
   function drawPicked() {
     const { t, dim: d } = cur, code = t.board[pick], name = sqName(real(pick));
     root.querySelectorAll(".vb.in button").forEach((b) => b.setAttribute("aria-pressed", +b.dataset.i === pick));
-    q(".t2").innerHTML = `Four learned lists of ${d} numbers are added up. For <b>${name}</b>, ${what(code)}:`;
+    q(".t2").innerHTML = `Four learned lists of ${d} numbers are added up. For <b>${name}</b>, ${what(code, t.flip)}:`;
     const rows = [["piece", t.parts.piece.subarray(code * d, (code + 1) * d)], ["+ square", t.parts.square.subarray(pick * d, (pick + 1) * d)],
       ["+ castling", t.parts.castle], ["+ en passant", t.parts.ep], ["= token", t.tokens.subarray(pick * d, (pick + 1) * d)]];
     q(".sum").replaceChildren(...rows.flatMap(([k, v]) => {
@@ -41,7 +41,7 @@ export function createViz(root, full) {
     root.querySelectorAll(".pass .vb").forEach((b, p) => {
       const a = t.attn[p].subarray(pick * 64, pick * 64 + 64), mx = Math.max(...a);
       [...b.children].forEach((e, i) => {
-        const s = cell(i >> 3, i & 7);
+        const s = cur.at(i);
         e.style.setProperty("--a", (a[s] / mx).toFixed(3)); e.classList.toggle("me", s === pick);
       });
       let best = 0; a.forEach((x, i) => { if (x > a[best]) best = i; });
@@ -51,22 +51,24 @@ export function createViz(root, full) {
   }
 
   function draw() {
-    const { t, m, fen, moves, dim: d, note } = cur, white = !t.flip, san = (u) => { const c = new Chess(fen); return c.move(u).san; };
+    const { t, m, fen, moves, dim: d, prev } = cur, white = !t.flip, san = (u) => { const c = new Chess(fen); return c.move(u).san; };
     const best = moves[0], bf = sqIdx(best.uci), bt = sqIdx(best.uci.slice(2)), n = fen.split(" ")[5];
-    q(".vcap").textContent = note || `Move ${n}, ${white ? "White" : "Black"}: the ${m.name} (${num(m.bytes)} bytes) played ${san(best.uci)}. These are its actual numbers.`;
+    const side = white ? "White" : "Black";
+    q(".vt").textContent = `How ${side} found ${san(best.uci)}`;
+    q(".vcap").textContent = `Move ${n}, ${side}: the ${m.name} (${num(m.bytes)} bytes) ${prev ? `answered ${prev} with` : "opened with"} ${san(best.uci)}. It plays the ${side.toLowerCase()} pieces. The boards show the position just before this move, and all numbers are the model's own.`;
 
-    q(".t1").textContent = white ? "Every square becomes a code: 0 is empty, 1–6 are its own pieces, 7–12 the opponent's."
-      : "Every square becomes a code: 0 is empty, 1–6 are its own pieces, 7–12 the opponent's. The model plays Black here, so the board is flipped and the colours swapped: it always sees itself as White.";
+    q(".t1").textContent = white ? "Every square becomes a code: 0 is empty, 1–6 are its own (white) pieces, 7–12 the opponent's (black)."
+      : "Every square becomes a code: 0 is empty, 1–6 are its own (black) pieces, 7–12 the opponent's (white).";
     q(".vb.in").innerHTML = Array.from({ length: 64 }, (_, i) => {
-      const s = cell(i >> 3, i & 7), c = t.board[s];
-      return `<button type="button" data-i="${s}" class="${((i >> 3) + i) % 2 ? "d" : "l"}" aria-label="${sqName(real(s))}: ${what(c)}, code ${c}">${piece(c)}<small>${c}</small></button>`;
+      const s = cur.at(i), c = t.board[s];
+      return `<button type="button" data-i="${s}" class="${((i >> 3) + i) % 2 ? "d" : "l"}" aria-label="${sqName(real(s))}: ${what(c, t.flip)}, code ${c}">${piece(c, t.flip)}<small>${c}</small></button>`;
     }).join("");
     q(".x1").textContent = `Also read: castling rights (code ${t.castle} of 0–15) and ${t.ep ? `en passant on the ${"abcdefgh"[t.ep - 1]}-file` : "no en passant"}. Not read: earlier moves.`;
 
     cur.scale = top(t.tokens);
     paint(q(".tok canvas"), t.tokens, d, 64, cur.scale);
     q(".passes").innerHTML = t.attn.map((_, p) => `<div class="pass"><b>Pass ${p + 1}</b> <small>layer ${(p % m.config.layers) + 1}</small><div class="vb att" role="img">${
-      Array.from({ length: 64 }, (_, i) => `<i>${piece(t.board[cell(i >> 3, i & 7)])}</i>`).join("")}</div><span>${san(t.early[p].uci)} <small>${pct(t.early[p].p)}</small></span></div>`).join("");
+      Array.from({ length: 64 }, (_, i) => `<i>${piece(t.board[cur.at(i)], t.flip)}</i>`).join("")}</div><span>${san(t.early[p].uci)} <small>${pct(t.early[p].p)}</small></span></div>`).join("");
     drawPicked();
 
     // 4: scores as colours, from the average upwards and downwards; dots are the legal moves
@@ -140,10 +142,16 @@ export function createViz(root, full) {
   q("#vInside").onclick = () => toggle(!open);
 
   return {
-    /** run: { model, fen, moves, trace, note?, flipped } */
+    /** nothing to explain yet: the model has not moved */
+    wait(text) {
+      toggle(false); cur = null; root.hidden = false; root.classList.add("empty");
+      q(".vt").textContent = "How the move was found"; q(".vcap").textContent = text;
+    },
+    /** run: { model, fen, moves, trace, prev: the move it answered or null, flipped: Black at the bottom } */
     show(run, moving) {
       root.hidden = false;
-      cur = { ...run, m: run.model, t: run.trace, dim: run.model.config.dim, loops: run.model.config.loops || 1, view: run.flipped };
+      cur = { ...run, m: run.model, t: run.trace, dim: run.model.config.dim, loops: run.model.config.loops || 1, view: run.flipped, at: viewer(run.trace.flip, run.flipped) };
+      root.classList.remove("empty");
       pick = real(sqIdx(run.moves[0].uci));
       draw();
       if (open) { stop(); look(false); } else if (moving) animate(); else stop();
