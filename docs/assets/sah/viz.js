@@ -1,16 +1,16 @@
 // "How the move was found": every step of one forward pass, drawn from the numbers the model really produced.
 import { Chess } from "./chess.js";
-const GLYPH = ["", "♟", "♞", "♝", "♜", "♛", "♚"], VS = "\uFE0E", num = (n) => n.toLocaleString("en-US");
-const NAMES = ["empty square", "pawn", "knight", "bishop", "rook", "queen", "king"];
-const pct = (x) => (x > 0 && x < 0.001 ? "<0.1" : (100 * x).toFixed(1)) + "%";
-const sqName = (i) => "abcdefgh"[i & 7] + ((i >> 3) + 1), sqIdx = (s) => s.charCodeAt(0) - 97 + 8 * (s.charCodeAt(1) - 49);
+import { createInside } from "./inside.js?v=5";
+import { GLYPH, VS, num, pct, sqName, sqIdx, cell, piece, what, paint, top } from "./draw.js?v=5";
 const calm = matchMedia("(prefers-reduced-motion:reduce)");
 
-export function createViz(root) {
+/** full: (run) => Promise of the full trace, fetched only while the walkthrough is open */
+export function createViz(root, full) {
   let cur = null, pick = 0, timers = [];
   const q = (s) => root.querySelector(s);
   root.innerHTML = `
-  <div class="vhead"><div><h2>How the move was found</h2><p class="vcap" role="status"></p></div><button class="tbtn" type="button" id="vReplay">Replay</button></div>
+  <div class="vhead"><div><h2>How the move was found</h2><p class="vcap" role="status"></p></div><div class="vbtns"><button class="tbtn main" type="button" id="vInside" aria-expanded="false" aria-controls="inside">Look inside the model</button><button class="tbtn" type="button" id="vReplay">Replay</button></div></div>
+  <div id="inside" hidden></div>
   <div class="flow">
     <article class="st s1"><h3><b>1</b>Read the board</h3><p class="t1"></p><div class="vb in" role="group" aria-label="The board as the model sees it"></div><p class="small x1"></p></article>
     <article class="st s2"><h3><b>2</b>Turn every square into numbers</h3><p class="t2"></p><div class="sum"></div>
@@ -24,21 +24,6 @@ export function createViz(root) {
   </div>`;
 
   const real = (i) => (cur.t.flip ? i ^ 56 : i); // model's square <-> square on the real board
-  const cell = (row, col) => (7 - row) * 8 + col; // drawn with the model's own side at the bottom
-  const piece = (code) => (code ? `<span class="pc ${code < 7 ? "w" : "b"}">${GLYPH[((code - 1) % 6) + 1]}${VS}</span>` : "");
-  const what = (code) => (code ? (code < 7 ? "its own " : "the opponent's ") + NAMES[((code - 1) % 6) + 1] : "an empty square");
-
-  /* diverging colours that work on a light or a dark page: more opaque = larger */
-  function paint(cv, data, w, h, scale) {
-    cv.width = w; cv.height = h;
-    const g = cv.getContext("2d"), im = g.createImageData(w, h);
-    for (let i = 0; i < w * h; i++) {
-      const v = data[i] / scale;
-      im.data.set([...(v > 0 ? [42, 120, 214] : [222, 112, 38]), 255 * Math.min(1, Math.abs(v))], 4 * i);
-    }
-    g.putImageData(im, 0, 0);
-  }
-  const top = (a) => { const s = Float32Array.from(a, Math.abs).sort(); return s[Math.floor(0.98 * (s.length - 1))] || 1; };
 
   function drawPicked() {
     const { t, dim: d } = cur, code = t.board[pick], name = sqName(real(pick));
@@ -68,7 +53,7 @@ export function createViz(root) {
   function draw() {
     const { t, m, fen, moves, dim: d, note } = cur, white = !t.flip, san = (u) => { const c = new Chess(fen); return c.move(u).san; };
     const best = moves[0], bf = sqIdx(best.uci), bt = sqIdx(best.uci.slice(2)), n = fen.split(" ")[5];
-    q(".vcap").textContent = note || `Move ${n}, ${white ? "White" : "Black"}: the ${m.name} (${num(m.bytes)} bytes) played ${san(best.uci)}. These are its actual numbers. Click a square in step 1 to follow it.`;
+    q(".vcap").textContent = note || `Move ${n}, ${white ? "White" : "Black"}: the ${m.name} (${num(m.bytes)} bytes) played ${san(best.uci)}. These are its actual numbers.`;
 
     q(".t1").textContent = white ? "Every square becomes a code: 0 is empty, 1–6 are its own pieces, 7–12 the opponent's."
       : "Every square becomes a code: 0 is empty, 1–6 are its own pieces, 7–12 the opponent's. The model plays Black here, so the board is flipped and the colours swapped: it always sees itself as White.";
@@ -135,6 +120,25 @@ export function createViz(root) {
   q(".vb.in").addEventListener("click", choose);
   q("#vReplay").onclick = animate;
 
+  const inside = createInside(q("#inside"));
+  let open = false;
+  async function look(restart) {
+    const run = cur, trace = await full(run);
+    if (!open || run !== cur) return; // closed, or another move was played meanwhile
+    if (!trace) return toggle(false);
+    inside.show(run, trace, restart);
+    q("#inside").hidden = false; q(".flow").hidden = true;
+  }
+  function toggle(on) {
+    open = on; stop();
+    q("#vInside").textContent = on ? "Back to the overview" : "Look inside the model";
+    q("#vInside").setAttribute("aria-expanded", on); q("#vInside").classList.toggle("main", !on);
+    q("#vReplay").hidden = on;
+    if (on) return look(true);
+    q("#inside").hidden = true; q(".flow").hidden = false;
+  }
+  q("#vInside").onclick = () => toggle(!open);
+
   return {
     /** run: { model, fen, moves, trace, note?, flipped } */
     show(run, moving) {
@@ -142,7 +146,7 @@ export function createViz(root) {
       cur = { ...run, m: run.model, t: run.trace, dim: run.model.config.dim, loops: run.model.config.loops || 1, view: run.flipped };
       pick = real(sqIdx(run.moves[0].uci));
       draw();
-      if (moving) animate(); else stop();
+      if (open) { stop(); look(false); } else if (moving) animate(); else stop();
     },
     hide() { stop(); cur = null; root.hidden = true; },
   };

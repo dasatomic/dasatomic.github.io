@@ -1,8 +1,8 @@
 import { Chess } from "./chess.js";
-import { arch } from "./arch.js?v=4";
-import { createViz } from "./viz.js?v=4";
+import { arch } from "./arch.js?v=5";
+import { createViz } from "./viz.js?v=5";
 const $ = (id) => document.getElementById(id), num = (n) => n.toLocaleString("en-US");
-const models = await (await fetch(new URL("models.json?v=4", import.meta.url))).json();
+const models = await (await fetch(new URL("models.json?v=5", import.meta.url))).json();
 const byId = Object.fromEntries(models.map((m) => [m.id, m]));
 const GLYPH = { k: "♚", q: "♛", r: "♜", b: "♝", n: "♞", p: "♟" }, VS = "\uFE0E";
 const pct = (x) => (100 * x).toFixed(1) + "%";
@@ -15,7 +15,7 @@ for (const [el, start] of [[$("selW"), "me"], [$("selB"), models[0].id]]) {
   el.value = start;
 }
 
-const worker = new Worker(new URL("worker.js?v=4", import.meta.url), { type: "module" });
+const worker = new Worker(new URL("worker.js?v=5", import.meta.url), { type: "module" });
 const waiting = new Map();
 let seq = 0;
 worker.onmessage = ({ data }) => { waiting.get(data.id)?.(data); waiting.delete(data.id); };
@@ -23,7 +23,7 @@ worker.onerror = () => { for (const f of waiting.values()) f({ error: "this brow
 const ask = (model, fen, legal, opt) => new Promise((res) => { const id = ++seq; waiting.set(id, res); worker.postMessage({ id, model, fen, legal, ...opt }); });
 
 /* ---- how the move was found ---- */
-const viz = createViz($("how"));
+const viz = createViz($("how"), async (r) => (await ask(r.model, r.fen, r.moves.map((m) => m.uci), { trace: "full" })).trace);
 let runs = []; // one per model move, so that taking a move back also takes its explanation back
 const plies = () => game.history().length;
 async function preview() { // nothing played yet: show how the opponent reads the position
