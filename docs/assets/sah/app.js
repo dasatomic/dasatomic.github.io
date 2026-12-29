@@ -1,8 +1,7 @@
 import { Chess } from "./chess.js";
-import { arch } from "./arch.js?v=7";
-import { createViz } from "./viz.js?v=7";
+import { createViz } from "./viz.js?v=8";
 const $ = (id) => document.getElementById(id), num = (n) => n.toLocaleString("en-US");
-const models = await (await fetch(new URL("models.json?v=7", import.meta.url))).json();
+const models = await (await fetch(new URL("models.json?v=8", import.meta.url))).json();
 const byId = Object.fromEntries(models.map((m) => [m.id, m]));
 const GLYPH = { k: "♚", q: "♛", r: "♜", b: "♝", n: "♞", p: "♟" }, VS = "\uFE0E";
 const pct = (x) => (100 * x).toFixed(1) + "%";
@@ -15,7 +14,7 @@ for (const [el, start] of [[$("selW"), "me"], [$("selB"), models[0].id]]) {
   el.value = start;
 }
 
-const worker = new Worker(new URL("worker.js?v=7", import.meta.url), { type: "module" });
+const worker = new Worker(new URL("worker.js?v=8", import.meta.url), { type: "module" });
 const waiting = new Map();
 let seq = 0;
 worker.onmessage = ({ data }) => { waiting.get(data.id)?.(data); waiting.delete(data.id); };
@@ -83,8 +82,6 @@ function render() {
   $("undoBtn").disabled = !h.length;
   $("undoBtn").hidden = auto(); $("pauseBtn").hidden = !auto();
   $("pauseBtn").textContent = paused ? "Resume" : "Pause";
-  const cur = new Set([$("selW").value, $("selB").value]);
-  document.querySelectorAll("[data-model]").forEach((e) => e.classList.toggle("cur", cur.has(e.dataset.model)));
 }
 function showThought(r, fen) {
   const white = fen.split(" ")[1] === "w" ? r.win : 1 - r.win;
@@ -140,7 +137,7 @@ $("board").addEventListener("click", (e) => {
   sel = p?.color === game.turn() && name !== sel ? name : null;
   render();
 });
-function newGame() { game = new Chess(); sel = null; paused = false; $("promo").hidden = true; clearThought(); runs = []; step(); details(); if (human()) preview(); }
+function newGame() { game = new Chess(); sel = null; paused = false; $("promo").hidden = true; clearThought(); runs = []; step(); if (human()) preview(); }
 $("newBtn").onclick = newGame;
 $("swapBtn").onclick = () => { [$("selW").value, $("selB").value] = [$("selB").value, $("selW").value]; newGame(); };
 $("pauseBtn").onclick = () => { paused = !paused; step(); };
@@ -153,86 +150,5 @@ $("undoBtn").onclick = () => {
   if (runs.length) viz.show(runs.at(-1), false); else if (human()) preview();
 };
 $("selW").onchange = $("selB").onchange = newGame;
-function choose(id) {
-  const el = flipped() ? $("selW") : $("selB");
-  if (auto()) $("selW").value = "me";
-  el.value = id; newGame();
-  $("play").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion:reduce)").matches ? "auto" : "smooth" });
-}
-
-/* ---- model details ---- */
 const ms = (t) => (t < 1 ? "under 1 ms" : t < 10 ? t.toFixed(1) + " ms" : Math.round(t) + " ms");
-const trainSecs = (m) => m.seconds + (m.ftSeconds || 0);
-function dur(s) {
-  const t = Math.round(s / 60);
-  return t < 60 ? `${t} min` : `${Math.floor(t / 60)} h ${t % 60} min`;
-}
-const big = (n) => (n >= 1e6 ? (n / 1e6).toFixed(1) + " million" : num(n));
-let shown = null, built = null;
-function details(pick) {
-  const now = [$("selB").value, $("selW").value].filter((x) => x !== "me");
-  shown = pick || (now.includes(shown) ? shown : now[0]) || shown || models[0].id;
-  if (shown === built) return;
-  built = shown;
-  const m = byId[shown], c = m.config, a = arch(c, hasValue(m));
-  const fact = (k, v, s = "", id = "") => `<div><dt>${k}</dt><dd${id && ` id="${id}"`}>${v}${s && `<small>${s}</small>`}</dd></div>`;
-  const maxPart = Math.max(...a.parts.map((p) => p[1]));
-  const deck = Array.from({ length: a.passes - 1 }, (_, i) => `${4 * (i + 1)}px ${-4 * (i + 1)}px 0 -1px var(--s2),${4 * (i + 1)}px ${-4 * (i + 1)}px 0 0 var(--t3)`).join();
-  const vec = `<div class="vec" aria-hidden="true">${`<span>${"<i></i>".repeat(a.dh)}</span>`.repeat(a.h)}</div>`;
-  $("details").innerHTML = `
-  <div class="dhead"><div><h2>${m.name} <small>${size(m)}</small></h2><span class="small">${num(m.params)} parameters · <code>${m.id}</code></span></div>
-    <div class="seg" role="group" aria-label="Model to show">${models.map((x) => `<button class="tbtn" type="button" data-show="${x.id}" aria-pressed="${x.id === shown}">${x.name} <small>${size(x)}</small></button>`).join("")}</div></div>
-  <dl class="facts">
-    ${fact("File size", num(m.bytes) + " bytes", m.storage)}
-    ${fact("Time per move", "measuring…", "", "dMs")}
-    ${fact("Training time", dur(trainSecs(m)), m.ftSeconds ? `${dur(m.seconds)}, then ${dur(m.ftSeconds)} of fine-tuning at ${m.bits} bits` : `${num(m.rate)} positions per second`)}
-    ${fact("Training positions", big(m.positions + (m.ftPositions || 0)), m.ftPositions ? "from Lichess, with a larger model as teacher" : "Stockfish-evaluated, from Lichess")}
-    ${fact("Elo", `${m.elo} ± ${m.err}`, `${num(m.games)} games; Stockfish's scale, not a human rating`)}
-    ${fact("Puzzles solved", pct(m.puzzles), "of 10,000")}
-    ${fact("Finds Stockfish's best move", pct(m.acc), "on positions not used in training")}
-    ${fact("Move prediction loss", m.loss.toFixed(3), "lower is better")}
-    ${fact("Total parameters", num(a.total), a.total > m.params ? `${num(m.params)} choose the move, ${num(a.total - m.params)} estimate who is winning` : "all of them choose the move")}
-    ${fact("Work per move", big(a.macs), "multiply-adds")}
-  </dl>
-  <h3>What the network looks like</h3>
-  <p>The board goes in on the left and passes through ${a.loops > 1 ? `${a.L > 1 ? `the same ${a.L} transformer layers ${a.loops} times, ${a.passes} passes in all` : `one transformer layer ${a.loops} times`}. Reusing layers gives more thinking for the same number of parameters` : `${a.L} transformer layers`}.</p>
-  <div class="net">
-    <div class="node"><b>Board</b><div class="mini" aria-hidden="true">${Array.from({ length: 64 }, (_, i) => `<i${((i >> 3) + i) % 2 ? ' class="k"' : ""}></i>`).join("")}</div>64 squares, one token each</div><span class="arr" aria-hidden="true"></span>
-    <div class="node"><b>Embedding</b>Each square becomes ${a.d} numbers${vec}piece + square + castling rights + en passant</div><span class="arr" aria-hidden="true"></span>
-    <div class="node blk" style="box-shadow:${deck || "none"};margin:${4 * (a.passes - 1)}px ${4 * (a.passes - 1)}px 0 0"><b>Transformer layer${a.L > 1 ? ` × ${a.L}` : ""}${a.loops > 1 ? `, repeated ${a.loops} times` : ""}</b>
-      <div class="inner"><div><b>Attention, ${a.h} heads</b>Squares exchange information. Each head works with ${a.dh} of the ${a.d} numbers.${vec}</div>
-      ${c.gab ? `<div><b>Geometric attention bias</b>Mixes ${c.gab_templates} learned patterns, depending on the position, to steer attention. A pattern only knows the distance and direction between two squares.</div>` : ""}
-      <div><b>Feed-forward (SwiGLU)</b>Each square on its own: ${a.d} → ${a.hid} → ${a.d}</div></div></div><span class="arr" aria-hidden="true"></span>
-    <div class="heads"><div class="node"><b>Move head</b>64 × 64 = 4,096 scores, one per from–to pair, compared through ${c.policy_dim} numbers per square</div>
-      ${a.total > m.params ? `<div class="node"><b>Value head</b>One number: the chance of winning. It doesn't affect the move.</div>` : ""}</div>
-  </div>
-  <div class="two"><div><h3>Where the parameters are</h3><div class="bars">${a.parts.map(([k, v]) => `<span>${k}</span><i style="width:${(100 * v) / maxPart}%"></i><span>${num(v)}</span>`).join("")}</div></div>
-  <div><h3>Puzzles solved, by puzzle rating</h3><div class="bars">${m.bands.map(([k, v]) => `<span>${k}</span><i style="width:${100 * v}%"></i><span>${pct(v)}</span>`).join("")}</div></div></div>`;
-  $("details").querySelectorAll("[data-show]").forEach((x) => (x.onclick = () => { details(x.dataset.show); $("details").querySelector("[aria-pressed=true]")?.focus(); }));
-  measure(m);
-}
-async function measure(m) {
-  const g = game.isGameOver() ? new Chess() : game, fen = g.fen(), legal = g.moves({ verbose: true }).map((x) => x.lan), key = built;
-  const r = await ask(m, fen, legal, { bench: true });
-  if (key !== built) return;
-  if (r.error) { $("dMs").textContent = "unavailable"; return; }
-  $("dMs").innerHTML = `${ms(r.ms)}<small>measured just now on your device</small>`;
-}
-
-/* ---- the models ---- */
-for (const m of models) {
-  const tr = document.createElement("tr"); tr.dataset.model = m.id;
-  tr.innerHTML = `<td><b>${m.name}</b> <small>${size(m)}</small></td><td class="n">${num(m.params)}</td><td class="n">${m.elo} <small>± ${m.err}</small></td><td class="n">${pct(m.puzzles)}</td>
-    <td class="n">${dur(trainSecs(m))}</td><td class="n"><a href="/assets/sah/modeli/${m.file}" download>Download</a></td><td><button class="tbtn" type="button">Play</button></td>`;
-  tr.querySelector("button").setAttribute("aria-label", "Play against the " + m.name);
-  tr.querySelector("button").onclick = () => choose(m.id);
-  $("tbl").tBodies[0].append(tr);
-}
-
-/* ---- theme ---- */
-const mq = matchMedia("(prefers-color-scheme: dark)"), root = document.documentElement;
-const dark = () => (root.dataset.theme ? root.dataset.theme === "dark" : mq.matches);
-const syncTheme = () => ($("themeBtn").textContent = dark() ? "Light theme" : "Dark theme");
-$("themeBtn").onclick = () => { root.dataset.theme = dark() ? "light" : "dark"; syncTheme(); };
-mq.addEventListener("change", syncTheme); syncTheme();
 newGame();

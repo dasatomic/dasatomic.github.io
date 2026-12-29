@@ -14,20 +14,16 @@ excerpt: "Three tiny chess transformers, in files of 25 to 188 KB. None of them 
 <meta name="description" content="Play chess in your browser against three tiny transformers with no move search at all, and see step by step how every move is found.">
 <link rel="canonical" href="https://dasatomic.com/ai/2026/12/23/chess-without-thinking.html">
 {% include goatcounter.html %}
-<link rel="stylesheet" href="/assets/sah/sah.css?v=7">
+<link rel="stylesheet" href="/assets/sah/sah.css?v=8">
 </head>
 <body>
 <div class="masthead"><div class="wrap">
   <a class="brand" href="/">dasatomic</a>
-  <nav class="mast-nav">
-    <a href="#play">Play</a><a href="#how">How it moves</a><a href="#models">The models</a><a href="#method">Method</a>
-    <button class="tbtn" id="themeBtn" type="button">Dark theme</button>
-  </nav>
 </div></div>
 <div class="wrap">
 <header class="post">
   <h1>Chess without thinking</h1>
-  <p class="dek">How small can a neural network be and still play decent chess without calculating ahead? These three play at about 1400, 1800 and 2100 Elo, in files of just 25, 79 and 188 KB. Each looks at the board once and plays a move. Pick an opponent, and see below the board how it found its move. You can also look inside the model and follow the real numbers, stage by stage.</p>
+  <p class="dek">How small can a neural network be and still play decent chess without calculating ahead? These three play at about 1400, 1800 and 2100 Elo, in files of just 25, 79 and 188 KB. Each looks at the board once and plays a move. Pick an opponent, or let two models play each other, and see below the board how it found its move. You can also look inside the model and follow the real numbers, stage by stage.</p>
   <p class="byline"><span>December 23, 2026</span><span>·</span><span>Everything runs on your device</span></p>
 </header>
 
@@ -56,37 +52,8 @@ excerpt: "Three tiny chess transformers, in files of 25 to 188 KB. None of them 
 
 <section id="how" aria-label="How the move was found" hidden></section>
 
-<p class="small">You can also watch two models play each other: pick one for White and one for Black. Models always play the move they find most likely, so the same two models always play the same game.</p>
-
-<h2 id="models">The three models</h2>
-<div class="tblwrap"><table id="tbl"><thead><tr><th>Model</th><th class="n">Parameters</th><th class="n">Elo</th><th class="n">Puzzles</th><th class="n">Training time</th><th class="n">File</th><th></th></tr></thead><tbody></tbody></table></div>
-<p class="small">The 1400 and 1800 models are the smallest files I made that passed those ratings over 2,000 games. The 2100 model is named for its target: it measured 2090 ± 14, so it may sit just below. Parameters: those used to choose a move. Puzzles: share solved out of the 10,000 Lichess puzzles in DeepMind's set.</p>
-
-<section id="details" aria-label="Model details"></section>
-
-<div class="col">
-<h2 id="method">How they were made</h2>
-<p>The architecture and training recipe come from Deven Joshi's <a href="https://github.com/d3xvn/pawn">Pawn</a> project (MIT license), which I ported to PyTorch to train on an AMD graphics card at home. The training positions come from the open <a href="https://database.lichess.org/#evals">Lichess database</a> of Stockfish evaluations.</p>
-<p>All three models get the most out of few parameters in the same four ways:</p>
-<ul>
-<li><strong>Layers are reused.</strong> The 1400 model has a single layer that runs eight times. The other two have two layers that run four times. Small adjustments make each pass behave differently.</li>
-<li><strong>Attention knows the board's geometry.</strong> It learns patterns over the distance and direction between squares, which suits diagonals, files and knight jumps.</li>
-<li><strong>They had a teacher.</strong> They learned moves partly from Stockfish and partly from a larger model with 908,384 parameters.</li>
-<li><strong>Most weights take only 4 to 6 bits.</strong> After the main training, each model saw more positions to get used to the rounding.</li>
-</ul>
-<p>The <strong>1400 model</strong> has 26,268 parameters, most of them stored in 6 bits. It trained on 60 million positions, with 90% of its target for moves from the teacher, and then 15 million more at 6 bits. The next smaller file I tried, at 22,878 bytes, measured 1391 ± 7.</p>
-<p>The <strong>1800 model</strong> has 86,272 parameters and the same recipe, with 100 million positions and then 12 million more at 6 bits.</p>
-<p>The <strong>2100 model</strong> is wider, with 288,216 parameters. It trained on 180 million positions, learning half from the teacher and half from Stockfish. Its transformer layers are stored in 4 bits per weight, after another 40 million positions of getting used to that.</p>
-<p>On this page the models run in plain JavaScript. On 205 test positions, all three pick the same move as the PyTorch version.</p>
-<h3>Limitations</h3>
-<ul>
-<li><strong>The Elo is not a human rating.</strong> It was measured in games against Stockfish 19 at limited strength, at 0.1 s per move, and is probably too high. The 1800 model measured 1809 ± 7, so it is only just past its line, and the 2100 model 2090 ± 14, just short of its own.</li>
-<li><strong>The models don't remember the game.</strong> They only see the current position, so they may repeat moves even when winning.</li>
-<li><strong>They always promote to a queen.</strong> You can choose your piece.</li>
-</ul>
-<p class="small">Chess rules: <a href="https://github.com/jhlywa/chess.js">chess.js</a> (<a href="/assets/sah/chess.js.LICENSE">license</a>). Model weights: <a href="/assets/sah/modeli/LICENSE">MIT license of the original project</a>.</p>
+<p class="small">Chess rules: <a href="https://github.com/jhlywa/chess.js">chess.js</a> (<a href="/assets/sah/chess.js.LICENSE">license</a>). Model weights: <a href="/assets/sah/modeli/LICENSE">MIT license</a> of the <a href="https://github.com/d3xvn/pawn">Pawn</a> project they are based on.</p>
 </div>
-</div>
-<script type="module" src="/assets/sah/app.js?v=7"></script>
+<script type="module" src="/assets/sah/app.js?v=8"></script>
 </body>
 </html>
