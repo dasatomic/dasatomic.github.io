@@ -1,7 +1,7 @@
 // "How the move was found": every step of one forward pass, drawn from the numbers the model really produced.
 import { Chess } from "./chess.js";
-import { createInside } from "./inside.js?v=8";
-import { GLYPH, VS, num, pct, sqName, sqIdx, viewer, piece, what, paint, top } from "./draw.js?v=8";
+import { createInside } from "./inside.js?v=9";
+import { GLYPH, VS, num, pct, sqName, sqIdx, viewer, piece, what, paint, top } from "./draw.js?v=9";
 const calm = matchMedia("(prefers-reduced-motion:reduce)");
 
 /** full: (run) => Promise of the full trace, fetched only while the walkthrough is open */
