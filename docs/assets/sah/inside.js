@@ -1,6 +1,6 @@
 // "Look inside the model": one forward pass, stage by stage. Every number shown is read from the trace of the real pass.
 import { Chess } from "./chess.js";
-import { num, pct, sqName, sqIdx, viewer, piece, what, paint, top, BLUE, ORANGE } from "./draw.js?v=6";
+import { num, pct, sqName, sqIdx, viewer, piece, what, paint, top, BLUE, ORANGE } from "./draw.js?v=7";
 const sign = (v) => (v < 0 ? "−" : ""), fix = (v, n) => Math.abs(v).toLocaleString("en-US", { minimumFractionDigits: n, maximumFractionDigits: n });
 const digits = (m, n) => (m >= 1000 ? 0 : m >= 100 ? Math.min(1, n) : m >= 10 ? Math.min(2, n) : n); // fewer decimals for larger numbers
 const f = (v, n = 2) => { const t = fix(v, digits(Math.abs(v), n)); return (/[1-9]/.test(t) ? sign(v) : "") + t; };
@@ -186,7 +186,7 @@ export function createInside(root) {
       const pair = (u) => [real(sqIdx(u)), real(sqIdx(u.slice(2)))];
       t = { ...trace, played: pair(r.moves[0].uci), legal: new Set(r.moves.map((m) => { const [a, b] = pair(m.uci); return a * 64 + b; })) };
       const n = t.passes.length, loops = c.loops || 1;
-      const again = (p) => (loops > 1 ? ` <small>layer ${(p % c.layers) + 1}, ${["first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth"][Math.floor(p / c.layers)]} time through</small>` : "");
+      const again = (p) => (loops > 1 ? ` <small>${c.layers > 1 ? `layer ${(p % c.layers) + 1}, ` : "same layer, "}${["first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth"][Math.floor(p / c.layers)]} time through</small>` : "");
       stages = [{ g: "Input", title: "The input: 64 codes", draw: input }, { g: "Input", title: "Codes become numbers", draw: embed },
         ...Array.from({ length: n }, (_, p) => [{ g: p + 1, title: `Pass ${p + 1}, attention: squares look at each other${again(p)}`, draw: () => attention(p) },
           { g: p + 1, title: `Pass ${p + 1}, feed-forward: each square thinks${again(p)}`, draw: () => feed(p) }]).flat(),

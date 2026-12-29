@@ -3,7 +3,7 @@ layout: null
 title:  "Chess without thinking: three tiny neural networks to play against"
 date:   2026-12-23 12:00:00 +0100
 categories: AI
-excerpt: "Three tiny chess transformers, in files of 79 to 254 KB. None of them calculates ahead: they look at the board once and move. Play them in your browser and see, step by step, how every move is found."
+excerpt: "Three tiny chess transformers, in files of 25 to 188 KB. None of them calculates ahead: they look at the board once and move. Play them in your browser and see, step by step, how every move is found."
 ---
 <!doctype html>
 <html lang="en">
@@ -14,7 +14,7 @@ excerpt: "Three tiny chess transformers, in files of 79 to 254 KB. None of them 
 <meta name="description" content="Play chess in your browser against three tiny transformers with no move search at all, and see step by step how every move is found.">
 <link rel="canonical" href="https://dasatomic.com/ai/2026/12/23/chess-without-thinking.html">
 {% include goatcounter.html %}
-<link rel="stylesheet" href="/assets/sah/sah.css?v=6">
+<link rel="stylesheet" href="/assets/sah/sah.css?v=7">
 </head>
 <body>
 <div class="masthead"><div class="wrap">
@@ -27,7 +27,7 @@ excerpt: "Three tiny chess transformers, in files of 79 to 254 KB. None of them 
 <div class="wrap">
 <header class="post">
   <h1>Chess without thinking</h1>
-  <p class="dek">How small can a neural network be and still play decent chess without calculating ahead? These three play at about 1400, 1800 and 2100 Elo, and the largest file is 254 KB. Each looks at the board once and plays a move. Pick an opponent, and see below the board how it found its move. You can also look inside the model and follow the real numbers, stage by stage.</p>
+  <p class="dek">How small can a neural network be and still play decent chess without calculating ahead? These three play at about 1400, 1800 and 2100 Elo, in files of just 25, 79 and 188 KB. Each looks at the board once and plays a move. Pick an opponent, and see below the board how it found its move. You can also look inside the model and follow the real numbers, stage by stage.</p>
   <p class="byline"><span>December 23, 2026</span><span>·</span><span>Everything runs on your device</span></p>
 </header>
 
@@ -46,7 +46,7 @@ excerpt: "Three tiny chess transformers, in files of 79 to 254 KB. None of them 
       <button class="tbtn" id="pauseBtn" type="button" hidden>Pause</button>
     </div>
     <p id="status" class="status" role="status">Loading…</p>
-    <div id="wpBox"><div class="sub">Model's estimate: White's winning chances <b id="wpText">—</b></div>
+    <div id="wpBox" hidden><div class="sub">Model's estimate: White's winning chances <b id="wpText">—</b></div>
     <div class="wp"><i id="wp"></i></div></div>
     <div class="sub" id="candHead">Moves the model considered</div>
     <ol id="cand"></ol>
@@ -60,22 +60,23 @@ excerpt: "Three tiny chess transformers, in files of 79 to 254 KB. None of them 
 
 <h2 id="models">The three models</h2>
 <div class="tblwrap"><table id="tbl"><thead><tr><th>Model</th><th class="n">Parameters</th><th class="n">Elo</th><th class="n">Puzzles</th><th class="n">Training time</th><th class="n">File</th><th></th></tr></thead><tbody></tbody></table></div>
-<p class="small">The 1400 and 1800 models are the ones with the fewest parameters that passed those ratings. The 2100 model is named for its target: it measured 2090 ± 14, so it may sit just below. Parameters: those used to choose a move. Puzzles: share solved out of the 10,000 Lichess puzzles in DeepMind's set. The 1400 model's file is the larger one because it is stored uncompressed and also holds the part that estimates who is winning.</p>
+<p class="small">The 1400 and 1800 models are the smallest files I made that passed those ratings over 2,000 games. The 2100 model is named for its target: it measured 2090 ± 14, so it may sit just below. Parameters: those used to choose a move. Puzzles: share solved out of the 10,000 Lichess puzzles in DeepMind's set.</p>
 
 <section id="details" aria-label="Model details"></section>
 
 <div class="col">
 <h2 id="method">How they were made</h2>
 <p>The architecture and training recipe come from Deven Joshi's <a href="https://github.com/d3xvn/pawn">Pawn</a> project (MIT license), which I ported to PyTorch to train on an AMD graphics card at home. The training positions come from the open <a href="https://database.lichess.org/#evals">Lichess database</a> of Stockfish evaluations.</p>
-<p>The <strong>1400 model</strong> is the plain recipe made small: two layers, trained on 60 million positions to predict Stockfish's best moves.</p>
-<p>The <strong>1800 model</strong> has only about 60% more parameters than that. The rest of the gain comes from using them better:</p>
+<p>All three models get the most out of few parameters in the same four ways:</p>
 <ul>
-<li><strong>Layers are reused.</strong> The same two layers run four times, with small adjustments for each pass.</li>
+<li><strong>Layers are reused.</strong> The 1400 model has a single layer that runs eight times. The other two have two layers that run four times. Small adjustments make each pass behave differently.</li>
 <li><strong>Attention knows the board's geometry.</strong> It learns patterns over the distance and direction between squares, which suits diagonals, files and knight jumps.</li>
-<li><strong>It had a teacher.</strong> 90% of its training target for moves came from a larger model with 908,384 parameters, and 10% from Stockfish.</li>
-<li><strong>Its weights take 6 bits each.</strong> After training on 100 million positions it saw 12 million more to get used to the rounding.</li>
+<li><strong>They had a teacher.</strong> They learned moves partly from Stockfish and partly from a larger model with 908,384 parameters.</li>
+<li><strong>Most weights take only 4 to 6 bits.</strong> After the main training, each model saw more positions to get used to the rounding.</li>
 </ul>
-<p>The <strong>2100 model</strong> uses the same ideas in a wider network with 288,216 parameters. It trained on 180 million positions, learning half from the same teacher and half from Stockfish. Its transformer layers are stored in 4 bits per weight, after another 40 million positions of getting used to that.</p>
+<p>The <strong>1400 model</strong> has 26,268 parameters, most of them stored in 6 bits. It trained on 60 million positions, with 90% of its target for moves from the teacher, and then 15 million more at 6 bits. The next smaller file I tried, at 22,878 bytes, measured 1391 ± 7.</p>
+<p>The <strong>1800 model</strong> has 86,272 parameters and the same recipe, with 100 million positions and then 12 million more at 6 bits.</p>
+<p>The <strong>2100 model</strong> is wider, with 288,216 parameters. It trained on 180 million positions, learning half from the teacher and half from Stockfish. Its transformer layers are stored in 4 bits per weight, after another 40 million positions of getting used to that.</p>
 <p>On this page the models run in plain JavaScript. On 205 test positions, all three pick the same move as the PyTorch version.</p>
 <h3>Limitations</h3>
 <ul>
@@ -86,6 +87,6 @@ excerpt: "Three tiny chess transformers, in files of 79 to 254 KB. None of them 
 <p class="small">Chess rules: <a href="https://github.com/jhlywa/chess.js">chess.js</a> (<a href="/assets/sah/chess.js.LICENSE">license</a>). Model weights: <a href="/assets/sah/modeli/LICENSE">MIT license of the original project</a>.</p>
 </div>
 </div>
-<script type="module" src="/assets/sah/app.js?v=6"></script>
+<script type="module" src="/assets/sah/app.js?v=7"></script>
 </body>
 </html>

@@ -1,53 +1,59 @@
 [
  {
-  "id": "m053_d48l2",
-  "file": "m053_d48l2.safetensors",
-  "bytes": 254268,
-  "elo": 1421,
-  "err": 12,
+  "id": "w_d36_b6",
+  "name": "1400 model",
+  "file": "w_d36_b6.play.pawnq",
+  "bytes": 25398,
+  "elo": 1441,
+  "err": 8,
+  "games": 2000,
   "config": {
-   "dim": 48,
-   "layers": 2,
-   "heads": 4,
+   "dim": 36,
+   "layers": 1,
+   "heads": 9,
    "mlp_mult": 2.0,
-   "gab": false,
+   "gab": true,
    "gab_pool": 4,
-   "gab_hidden": 32,
-   "gab_templates": 16,
+   "gab_hidden": 16,
+   "gab_templates": 8,
    "policy_dim": 16,
-   "value_dim": 8
+   "value_dim": 8,
+   "loops": 8,
+   "gab_rel": true
   },
-  "params": 52832,
-  "acc": 0.4002800210621777,
-  "puzzles": 0.444,
+  "params": 26268,
+  "acc": 0.4028885499671303,
+  "puzzles": 0.4479,
   "positions": 59999232,
-  "rate": 32660,
-  "seconds": 1837,
-  "loss": 2.0083,
+  "rate": 7307,
+  "seconds": 8211,
+  "ftPositions": 14999552,
+  "ftSeconds": 2189,
+  "loss": 1.9785,
   "bands": [
    [
     "400–799",
-    0.8388,
+    0.8129,
     850
    ],
    [
     "800–1199",
-    0.6989,
+    0.685,
     2886
    ],
    [
     "1200–1599",
-    0.4423,
+    0.4664,
     2485
    ],
    [
     "1600–1999",
-    0.2293,
+    0.2434,
     1923
    ],
    [
     "2000–2399",
-    0.1064,
+    0.1166,
     1372
    ],
    [
@@ -56,9 +62,8 @@
     479
    ]
   ],
-  "name": "1400 model",
-  "games": 800,
-  "storage": "uncompressed, including the value head"
+  "storage": "6-bit whole numbers, no value head",
+  "bits": 6
  },
  {
   "id": "h_heads14_d56_b6",

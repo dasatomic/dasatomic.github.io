@@ -1,7 +1,7 @@
 // "How the move was found": every step of one forward pass, drawn from the numbers the model really produced.
 import { Chess } from "./chess.js";
-import { createInside } from "./inside.js?v=6";
-import { GLYPH, VS, num, pct, sqName, sqIdx, viewer, piece, what, paint, top } from "./draw.js?v=6";
+import { createInside } from "./inside.js?v=7";
+import { GLYPH, VS, num, pct, sqName, sqIdx, viewer, piece, what, paint, top } from "./draw.js?v=7";
 const calm = matchMedia("(prefers-reduced-motion:reduce)");
 
 /** full: (run) => Promise of the full trace, fetched only while the walkthrough is open */
@@ -37,7 +37,7 @@ export function createViz(root, full) {
       return [s, c];
     }));
     q(".tok i").style.top = (100 * pick) / 64 + "%";
-    q(".t3").innerHTML = `Each square looks at the others and picks up what it needs. The boards show where <b>${name}</b> looks in every pass (stronger blue = more attention, averaged over ${cur.m.config.heads} heads). ${cur.loops > 1 ? `The same ${cur.m.config.layers} layers are used ${cur.loops} times.` : `${cur.m.config.layers} layers, each used once.`} Below each board is the legal move it would play if it stopped there.`;
+    q(".t3").innerHTML = `Each square looks at the others and picks up what it needs. The boards show where <b>${name}</b> looks in every pass (stronger blue = more attention, averaged over ${cur.m.config.heads} heads). ${cur.loops > 1 ? `${cur.m.config.layers > 1 ? `The same ${cur.m.config.layers} layers are` : "The same layer is"} used ${cur.loops} times.` : `${cur.m.config.layers} layers, each used once.`} Below each board is the legal move it would play if it stopped there.`;
     root.querySelectorAll(".pass .vb").forEach((b, p) => {
       const a = t.attn[p].subarray(pick * 64, pick * 64 + 64), mx = Math.max(...a);
       [...b.children].forEach((e, i) => {
@@ -67,7 +67,7 @@ export function createViz(root, full) {
 
     cur.scale = top(t.tokens);
     paint(q(".tok canvas"), t.tokens, d, 64, cur.scale);
-    q(".passes").innerHTML = t.attn.map((_, p) => `<div class="pass"><b>Pass ${p + 1}</b> <small>layer ${(p % m.config.layers) + 1}</small><div class="vb att" role="img">${
+    q(".passes").innerHTML = t.attn.map((_, p) => `<div class="pass"><b>Pass ${p + 1}</b> ${m.config.layers > 1 ? `<small>layer ${(p % m.config.layers) + 1}</small>` : ""}<div class="vb att" role="img">${
       Array.from({ length: 64 }, (_, i) => `<i>${piece(t.board[cur.at(i)], t.flip)}</i>`).join("")}</div><span>${san(t.early[p].uci)} <small>${pct(t.early[p].p)}</small></span></div>`).join("");
     drawPicked();
 

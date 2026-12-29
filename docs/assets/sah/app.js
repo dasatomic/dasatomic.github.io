@@ -1,8 +1,8 @@
 import { Chess } from "./chess.js";
-import { arch } from "./arch.js?v=6";
-import { createViz } from "./viz.js?v=6";
+import { arch } from "./arch.js?v=7";
+import { createViz } from "./viz.js?v=7";
 const $ = (id) => document.getElementById(id), num = (n) => n.toLocaleString("en-US");
-const models = await (await fetch(new URL("models.json?v=6", import.meta.url))).json();
+const models = await (await fetch(new URL("models.json?v=7", import.meta.url))).json();
 const byId = Object.fromEntries(models.map((m) => [m.id, m]));
 const GLYPH = { k: "♚", q: "♛", r: "♜", b: "♝", n: "♞", p: "♟" }, VS = "\uFE0E";
 const pct = (x) => (100 * x).toFixed(1) + "%";
@@ -15,7 +15,7 @@ for (const [el, start] of [[$("selW"), "me"], [$("selB"), models[0].id]]) {
   el.value = start;
 }
 
-const worker = new Worker(new URL("worker.js?v=6", import.meta.url), { type: "module" });
+const worker = new Worker(new URL("worker.js?v=7", import.meta.url), { type: "module" });
 const waiting = new Map();
 let seq = 0;
 worker.onmessage = ({ data }) => { waiting.get(data.id)?.(data); waiting.delete(data.id); };
@@ -174,7 +174,7 @@ function details(pick) {
   shown = pick || (now.includes(shown) ? shown : now[0]) || shown || models[0].id;
   if (shown === built) return;
   built = shown;
-  const m = byId[shown], c = m.config, a = arch(c, hasValue(m)), many = a.passes > 1;
+  const m = byId[shown], c = m.config, a = arch(c, hasValue(m));
   const fact = (k, v, s = "", id = "") => `<div><dt>${k}</dt><dd${id && ` id="${id}"`}>${v}${s && `<small>${s}</small>`}</dd></div>`;
   const maxPart = Math.max(...a.parts.map((p) => p[1]));
   const deck = Array.from({ length: a.passes - 1 }, (_, i) => `${4 * (i + 1)}px ${-4 * (i + 1)}px 0 -1px var(--s2),${4 * (i + 1)}px ${-4 * (i + 1)}px 0 0 var(--t3)`).join();
@@ -195,11 +195,11 @@ function details(pick) {
     ${fact("Work per move", big(a.macs), "multiply-adds")}
   </dl>
   <h3>What the network looks like</h3>
-  <p>The board goes in on the left and passes through ${a.loops > 1 ? `the same ${a.L} transformer layers ${a.loops} times, ${a.passes} passes in all. Reusing layers gives more thinking for the same number of parameters` : `${a.L} transformer layers`}.</p>
+  <p>The board goes in on the left and passes through ${a.loops > 1 ? `${a.L > 1 ? `the same ${a.L} transformer layers ${a.loops} times, ${a.passes} passes in all` : `one transformer layer ${a.loops} times`}. Reusing layers gives more thinking for the same number of parameters` : `${a.L} transformer layers`}.</p>
   <div class="net">
     <div class="node"><b>Board</b><div class="mini" aria-hidden="true">${Array.from({ length: 64 }, (_, i) => `<i${((i >> 3) + i) % 2 ? ' class="k"' : ""}></i>`).join("")}</div>64 squares, one token each</div><span class="arr" aria-hidden="true"></span>
     <div class="node"><b>Embedding</b>Each square becomes ${a.d} numbers${vec}piece + square + castling rights + en passant</div><span class="arr" aria-hidden="true"></span>
-    <div class="node blk" style="box-shadow:${deck || "none"};margin:${4 * (a.passes - 1)}px ${4 * (a.passes - 1)}px 0 0"><b>Transformer layer${many ? ` × ${a.L}` : ""}${a.loops > 1 ? `, repeated ${a.loops} times` : ""}</b>
+    <div class="node blk" style="box-shadow:${deck || "none"};margin:${4 * (a.passes - 1)}px ${4 * (a.passes - 1)}px 0 0"><b>Transformer layer${a.L > 1 ? ` × ${a.L}` : ""}${a.loops > 1 ? `, repeated ${a.loops} times` : ""}</b>
       <div class="inner"><div><b>Attention, ${a.h} heads</b>Squares exchange information. Each head works with ${a.dh} of the ${a.d} numbers.${vec}</div>
       ${c.gab ? `<div><b>Geometric attention bias</b>Mixes ${c.gab_templates} learned patterns, depending on the position, to steer attention. A pattern only knows the distance and direction between two squares.</div>` : ""}
       <div><b>Feed-forward (SwiGLU)</b>Each square on its own: ${a.d} → ${a.hid} → ${a.d}</div></div></div><span class="arr" aria-hidden="true"></span>
