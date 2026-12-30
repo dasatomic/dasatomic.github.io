@@ -1,7 +1,7 @@
 // "How the move was found": every step of one forward pass, drawn from the numbers the model really produced.
 import { Chess } from "./chess.js";
-import { createInside } from "./inside.js?v=9";
-import { GLYPH, VS, num, pct, sqName, sqIdx, viewer, piece, what, paint, top } from "./draw.js?v=9";
+import { createInside } from "./inside.js?v=10";
+import { GLYPH, VS, num, pct, sqName, sqIdx, viewer, piece, what, paint, top } from "./draw.js?v=10";
 const calm = matchMedia("(prefers-reduced-motion:reduce)");
 
 /** full: (run) => Promise of the full trace, fetched only while the walkthrough is open */
@@ -55,7 +55,7 @@ export function createViz(root, full) {
     const best = moves[0], bf = sqIdx(best.uci), bt = sqIdx(best.uci.slice(2)), n = fen.split(" ")[5];
     const side = white ? "White" : "Black";
     q(".vt").textContent = `How ${side} found ${san(best.uci)}`;
-    q(".vcap").textContent = `Move ${n}, ${side}: the ${m.name} (${num(m.bytes)} bytes) ${prev ? `answered ${prev} with` : "opened with"} ${san(best.uci)}. It plays the ${side.toLowerCase()} pieces. The boards show the position just before this move, and all numbers are the model's own.`;
+    q(".vcap").textContent = `Move ${n}, ${side}: the ${m.name} (${(m.bytes / 1000).toFixed(1)} KB) ${prev ? `answered ${prev} with` : "opened with"} ${san(best.uci)}. It plays the ${side.toLowerCase()} pieces. The boards show the position just before this move, and all numbers are the model's own.`;
 
     q(".t1").textContent = white ? "Every square becomes a code: 0 is empty, 1–6 are its own (white) pieces, 7–12 the opponent's (black)."
       : "Every square becomes a code: 0 is empty, 1–6 are its own (black) pieces, 7–12 the opponent's (white).";

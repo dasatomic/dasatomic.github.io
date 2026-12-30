@@ -1,6 +1,6 @@
 // "Look inside the model": one forward pass, stage by stage. Every number shown is read from the trace of the real pass.
 import { Chess } from "./chess.js";
-import { num, pct, sqName, sqIdx, viewer, piece, what, paint, top, BLUE, ORANGE } from "./draw.js?v=9";
+import { num, pct, sqName, sqIdx, viewer, piece, what, paint, top, BLUE, ORANGE } from "./draw.js?v=10";
 const sign = (v) => (v < 0 ? "−" : ""), fix = (v, n) => Math.abs(v).toLocaleString("en-US", { minimumFractionDigits: n, maximumFractionDigits: n });
 const digits = (m, n) => (m >= 1000 ? 0 : m >= 100 ? Math.min(1, n) : m >= 10 ? Math.min(2, n) : n); // fewer decimals for larger numbers
 const f = (v, n = 2) => { const t = fix(v, digits(Math.abs(v), n)); return (/[1-9]/.test(t) ? sign(v) : "") + t; };

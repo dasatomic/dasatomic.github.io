@@ -1,20 +1,20 @@
 import { Chess } from "./chess.js";
-import { createViz } from "./viz.js?v=9";
+import { createViz } from "./viz.js?v=10";
 const $ = (id) => document.getElementById(id), num = (n) => n.toLocaleString("en-US");
-const models = await (await fetch(new URL("models.json?v=9", import.meta.url))).json();
+const models = await (await fetch(new URL("models.json?v=10", import.meta.url))).json();
 const byId = Object.fromEntries(models.map((m) => [m.id, m]));
 const GLYPH = { k: "♚", q: "♛", r: "♜", b: "♝", n: "♞", p: "♟" }, VS = "\uFE0E";
 const pct = (x) => (100 * x).toFixed(1) + "%";
 
 /* ---- models ---- */
-const size = (m) => num(m.bytes) + " bytes", hasValue = (m) => !m.bits; // compressed files leave out the value head
+const size = (m) => (m.bytes / 1000).toFixed(1) + " KB", hasValue = (m) => !m.bits; // compressed files leave out the value head
 for (const [el, start] of [[$("selW"), "me"], [$("selB"), models[0].id]]) {
   el.add(new Option("You", "me"));
   for (const m of models) el.add(new Option(`${m.name} (${num(m.params)} params, ${size(m)})`, m.id));
   el.value = start;
 }
 
-const worker = new Worker(new URL("worker.js?v=9", import.meta.url), { type: "module" });
+const worker = new Worker(new URL("worker.js?v=10", import.meta.url), { type: "module" });
 const waiting = new Map();
 let seq = 0;
 worker.onmessage = ({ data }) => { waiting.get(data.id)?.(data); waiting.delete(data.id); };
