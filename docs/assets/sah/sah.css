@@ -129,3 +129,7 @@ th{font-size:13px;color:var(--t2)}.n{text-align:right;font-variant-numeric:tabul
 @media(max-width:820px){.game:has(#selW){grid-template-columns:minmax(0,1fr)}}
 @media(max-width:480px){.game:has(#selW) .pick{gap:4px}.game:has(#selW) .pick select{font-size:13px;padding:8px 4px}}
 @media(max-width:374px){.game:has(#selW) .pick select{font-size:12px}}
+/* chess: the introduction */
+.essay{font-size:18px;line-height:1.65;margin-top:22px}.essay p{margin:0 0 18px}.essay h2{font-size:25px;margin:38px 0 10px}.essay ul{margin:0 0 18px;padding-left:24px}.essay table{margin:0 0 18px}
+#play{scroll-margin-top:72px}
+@media(max-width:480px){.essay{font-size:17px}.essay table{font-size:13px}.essay th,.essay td{white-space:normal;padding:7px 5px}}
