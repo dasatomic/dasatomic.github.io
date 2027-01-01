@@ -1,0 +1,62 @@
+---
+layout: null
+title:  "Nano neural chess"
+date:   2027-01-01 01:30:00 +0100
+categories: AI
+excerpt: "Three chess networks of 25 to 188 KB, playable in your browser, with a look inside at how every move is found."
+---
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nano neural chess — dasatomic</title>
+<meta name="description" content="Play chess in your browser against three tiny transformers with no move search at all, and see step by step how every move is found.">
+<link rel="canonical" href="https://dasatomic.com/ai/2027/01/01/nano-neural-chess.html">
+{% include goatcounter.html %}
+<link rel="stylesheet" href="/assets/sah/sah.css?v=12">
+</head>
+<body>
+<div class="masthead"><div class="wrap">
+  <a class="brand" href="/">dasatomic</a>
+</div></div>
+<div class="wrap">
+<header class="post">
+  <h1>Nano neural chess</h1>
+  <table>
+    <tr><th>Model</th><th class="n">Parameters</th><th class="n">Size</th><th>File</th></tr>
+    <tr><td>1400 model</td><td class="n">26,268</td><td class="n">25.4 KB</td><td><a href="/assets/sah/modeli/w_d36_b6.play.pawnq" download>Download</a></td></tr>
+    <tr><td>1800 model</td><td class="n">86,272</td><td class="n">78.8 KB</td><td><a href="/assets/sah/modeli/h_heads14_d56_b6.play.pawnq" download>Download</a></td></tr>
+    <tr><td>2100 model</td><td class="n">288,216</td><td class="n">187.6 KB</td><td><a href="/assets/sah/modeli/q_d108_2_b4.play.pawnq" download>Download</a></td></tr>
+  </table>
+</header>
+
+<section id="play" class="game">
+  <div class="boardcol">
+    <div id="board" role="group" aria-label="Chess board"></div>
+    <div id="promo" hidden role="group" aria-label="Choose a promotion piece"></div>
+  </div>
+  <div class="panel">
+    <label class="pick"><span>White</span><select id="selW"></select></label>
+    <label class="pick"><span>Black</span><select id="selB"></select></label>
+    <div class="btns">
+      <button class="tbtn main" id="newBtn" type="button">New game</button>
+      <button class="tbtn" id="swapBtn" type="button">Swap sides</button>
+      <button class="tbtn" id="undoBtn" type="button">Take back</button>
+      <button class="tbtn" id="pauseBtn" type="button" hidden>Pause</button>
+    </div>
+    <p id="status" class="status" role="status">Loading…</p>
+    <div id="wpBox" hidden><div class="sub">Model's estimate: White's winning chances <b id="wpText">—</b></div>
+    <div class="wp"><i id="wp"></i></div></div>
+    <div class="sub" id="candHead">Moves the model considered</div>
+    <ol id="cand"></ol>
+    <div id="moves" tabindex="0" role="region" aria-label="Moves played"></div>
+  </div>
+</section>
+
+<section id="how" aria-label="How the move was found" hidden></section>
+
+</div>
+<script type="module" src="/assets/sah/app.js?v=10"></script>
+</body>
+</html>

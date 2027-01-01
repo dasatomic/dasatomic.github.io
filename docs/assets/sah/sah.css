@@ -133,3 +133,4 @@ th{font-size:13px;color:var(--t2)}.n{text-align:right;font-variant-numeric:tabul
 .essay{font-size:18px;line-height:1.65;margin-top:22px}.essay p{margin:0 0 18px}.essay h2{font-size:25px;margin:38px 0 10px}.essay ul{margin:0 0 18px;padding-left:24px}.essay table{margin:0 0 18px}
 #play{scroll-margin-top:72px}
 @media(max-width:480px){.essay{font-size:17px}.essay table{font-size:13px}.essay th,.essay td{white-space:normal;padding:7px 5px}}
+@media(max-width:480px){header.post>table{font-size:13.5px}header.post>table th,header.post>table td{padding:8px 6px}}
